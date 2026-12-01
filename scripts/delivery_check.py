@@ -375,6 +375,8 @@ def cmd_hygiene(a) -> bool:
             continue
         if rel.parent == Path("sections") and p.suffix.lower() == ".md":
             continue
+        if rel.parts and rel.parts[0] == "dist" and p.suffix.lower() in {".html", ".css"}:
+            continue
         extra.append(str(rel))
 
     digests: dict[str, list[str]] = {}

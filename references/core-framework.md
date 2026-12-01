@@ -466,7 +466,29 @@ Ashtakavarga 是 Parashari 体系中最核心的量化工具。它不是某个 s
 
 - **表强实弱**：外在入旺但严重受克、深度燃烧或虚弱的行星，不能直接按“尊贵度达标”当作无条件吉运大运星。
 - **Dig Bala 加成**：仅在行星真正落在对应方位强宫（木/水 1 宫、日/火 10 宫、土 7 宫、月/金 4 宫）时计入加成。
+  - **唯一口径（v4 起）**：`shadbala[*].sb_strict`（`strict-house-only`）。算法为
+    `total_shashtiamshas − dig_bala(未落方位强宫时) ÷ 60 ÷ required_rupas`，
+    达标阈值 `sb_strict ≥ 1.00`，布尔字段 `is_strong_strict`。
+  - 计算器的 `dig_bala` 是线性距离近似（`strength_ratio`/`sb_linear`），**只能进附录 D 对照**，
+    不得据此下「方位强/弱」结论。
 - **节点定位星**：若 Rahu/Ketu 的定位星正负条件同时成立，优先记录其现实成本与负面摩擦，不要只挑正面讲。
+
+## Raja Yoga 与 Parivartana 判定口径（v4 冻结）
+
+1. **Raja Yoga（含 1 宫主）**：1 宫既是角宫又是三分宫，其宫主与 **4/7/10（角）或 5/9（三分）宫主**
+   同宫或互视，即构成 Raja Yoga。禁止把 1 宫从 kendra/trikona 集合里整体剔除——
+   那会漏掉所有「命主星 + 三分/角宫主」的经典组合。引擎输出见 `yogas[*].name`
+   = `Raj Yoga (1L–kendra/trikona)` / `Raj Yoga (1L by aspect)`。
+2. **Parivartana（互溶）三分类**：
+   | 类型 | 判定 | 含义 |
+   |---|---|---|
+   | **Maha** | 双方落宫皆不涉 3/6/8/12 | 纯吉位交换，主题互换且兑现顺畅 |
+   | **Khala** | 任一方落 **第 3 宫**（且不涉 6/8/12） | 努力/竞争位参与，兑现需持续投入 |
+   | **Dainya** | 任一方落 **6/8/12** | 带危机/损失/隐没色彩，兑现延迟且带代价 |
+   - **硬规则**：只要 6/8/12 参与就是 Dainya，**不要求双方同时落凶宫**。
+   - 输出字段：`yogas[*].exchange_type` 与 `exchange_reason`。
+3. **互相印证**：以上两项由 `scripts/vedic_fixes.py` 在封装层补算，引擎原值不改；
+   审查时以 `figures.json` / `yogas` 的最终值为准。
 
 ## Badhaka 阻碍宫与阻碍星（Lagna 基准）
 

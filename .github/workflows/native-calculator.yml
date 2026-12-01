@@ -9,8 +9,12 @@ on:
       - "scripts/time_scan.py"
       - "scripts/synastry_calc.py"
       - "scripts/chart_sanity_check.py"
-      - "requirements-native-calculator.txt"
+      - "scripts/vedic_fixes.py"
+      - "scripts/precompute_and_render.py"
+      - "scripts/delivery_check.py"
       - "tests/test_native_calculator.py"
+      - "tests/test_v4_pipeline.py"
+      - "requirements-native-calculator.txt"
       - ".github/workflows/native-calculator.yml"
   pull_request:
     paths:
@@ -20,8 +24,12 @@ on:
       - "scripts/time_scan.py"
       - "scripts/synastry_calc.py"
       - "scripts/chart_sanity_check.py"
-      - "requirements-native-calculator.txt"
+      - "scripts/vedic_fixes.py"
+      - "scripts/precompute_and_render.py"
+      - "scripts/delivery_check.py"
       - "tests/test_native_calculator.py"
+      - "tests/test_v4_pipeline.py"
+      - "requirements-native-calculator.txt"
       - ".github/workflows/native-calculator.yml"
   workflow_dispatch:
 
@@ -42,9 +50,13 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-native-calculator.txt
       - name: Compile calculator modules
-        run: python -m py_compile scripts/vedic_native_calculator.py scripts/location_resolver.py scripts/dasha_query.py scripts/time_scan.py scripts/synastry_calc.py scripts/chart_sanity_check.py scripts/jhora_markdown_bridge.py
+        run: |
+          python -m py_compile scripts/vedic_native_calculator.py scripts/location_resolver.py \
+            scripts/dasha_query.py scripts/time_scan.py scripts/synastry_calc.py \
+            scripts/chart_sanity_check.py scripts/jhora_markdown_bridge.py \
+            scripts/vedic_fixes.py scripts/precompute_and_render.py scripts/delivery_check.py
       - name: Run full native regression tests
-        run: python -m unittest discover -s tests -p "test_native_calculator.py" -v
+        run: python -m unittest discover -s tests -p "test_*.py" -v
       - name: Verify the generated JSON through the shared sanity checker and dasha_query
         run: |
           mkdir -p .tmp
@@ -53,3 +65,37 @@ jobs:
           python scripts/dasha_query.py .tmp/native.json --year 2026 --level pd
           python scripts/time_scan.py --date 2002-12-11 --time 20:47 --lat 25.4333 --lon 119.0 --tz Asia/Shanghai --window 5 --output .tmp/scan.md
           python scripts/synastry_calc.py --person-a .tmp/native.json --person-b .tmp/native.json --output .tmp/synastry.md
+      - name: Verify the calculator never writes SVG into the CWD by default
+        run: |
+          mkdir -p .tmp/cwdcheck
+          cd .tmp/cwdcheck
+          python ../../scripts/vedic_native_calculator.py --date 1995-03-08 --time 09:15 --lat 31.2304 --lon 121.4737 --tz Asia/Shanghai --output out.md --json-output out.json > /dev/null
+          if ls *.svg > /dev/null 2>&1; then
+            echo "计算器在未指定 --chart-svg-output 时仍写出了 SVG"; exit 1
+          fi
+          echo "CWD 干净：未产生 SVG"
+      - name: Run the v4 precompute → render → delivery_check pipeline
+        run: |
+          mkdir -p .tmp/v4/work
+          python scripts/vedic_native_calculator.py --date 1993-07-04 --time 06:32 --lat 22.5431 --lon 114.0579 --tz Asia/Shanghai --place Shenzhen --output .tmp/v4/native.md --json-output .tmp/v4/work/structured_data_native.json
+          printf '1. 最小可用交付\n2. 交付骨架\n3. 最可能错 A/B/C\n' > .tmp/v4/work/PLAN.md
+          python scripts/precompute_and_render.py figures --chart .tmp/v4/work/structured_data_native.json --out .tmp/v4/work --no-numeric
+          python scripts/precompute_and_render.py render --chart .tmp/v4/work/structured_data_native.json --figures .tmp/v4/work/figures.json --deliver .tmp/v4/deliver --report-name report.md
+          python scripts/delivery_check.py all --work .tmp/v4/work --deliver .tmp/v4/deliver --report .tmp/v4/deliver/report.md
+          python scripts/build_report_html.py .tmp/v4/deliver
+          test -f .tmp/v4/deliver/dist/report.html
+          test -f .tmp/v4/deliver/sections/04-初步方向.md
+          test -f .tmp/v4/deliver/sections/08-附录D原始数据.md
+          python scripts/delivery_check.py hygiene --deliver .tmp/v4/deliver
+      - name: Report the ephemeris fallback that was actually used
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          meta = json.loads(pathlib.Path(".tmp/v4/work/structured_data_native.json").read_text(encoding="utf-8"))["metadata"]
+          print("ephemeris_accuracy:", meta.get("ephemeris_accuracy"))
+          print("ephemeris_source:", meta.get("ephemeris_source"))
+          print("dasha_frame:", meta.get("dasha_frame"))
+          print("birth_utc:", meta.get("birth_utc"))
+          assert meta.get("dasha_frame") == "physical_utc"
+          assert meta.get("ephemeris_source"), "ephemeris_source 必须显式记录（含 moshier-fallback）"
+          PY

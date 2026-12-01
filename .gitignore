@@ -1,2 +1,16 @@
 __pycache__/
 *.py[cod]
+
+# ---- v4 交付管线产物（工作区应在库外临时目录；此处兜底防误提交）----
+.tmp/
+dist/
+sections/
+figures.json
+caliber.json
+report.meta.json
+RUNLOG.md
+structured_data_native.*
+time_scan_*.json
+time_scan_*.md
+synastry_data.*
+vedic_chart_*.svg

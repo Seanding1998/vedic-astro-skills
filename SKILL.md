@@ -10,8 +10,15 @@ description: 吠陀命盘分析中文入口。用于完整命盘研判、命主�
 
 这是一套中文总入口 skill。先根据用户问题主动匹配最合适的 reference，再读取分析——不列菜单让用户自己选。
 
+## 第 0 步：先读执行指南
+
+**动工具之前**先读 `references/execution-guide.md`。该文件是与本 skill 的**差异清单**，不重复已有规则，包含：开工前三行预检、零事件（GUB）终态分支、8 条通用结构维度、数值四级、易错点清单（A/B/C）、单轮审查契约与 75 分钟时刻表。
+
+**优先级**：`execution-guide.md` §6 与 `references/review-prompt.md` 的审查契约，覆盖 `references/review-protocol.md` 中与之不一致的条款（见该协议顶部声明）。
+
 ## 执行速览（AI 拿到 skill 后的阅读顺序）
 
+0. **执行指南** → 动工具前必读 `references/execution-guide.md`
 1. **分层推断规则**（下节）→ 绝对优先，覆盖所有 reference
 2. **执行硬约束** → 不可降级的底线
 3. **独立智能体审查（断后校验）** → 个人化结论在交付前必须由干净上下文子代理审查
@@ -223,6 +230,8 @@ description: 吠陀命盘分析中文入口。用于完整命盘研判、命主�
 | `references/rectification.md` | 时间校准 | `time_scan.py` 分钟扫描、二分秒级换座、重大事件 Dasha 验证与 `<5` 件欠定降级 |
 | `references/synastry.md` | 双人合盘 | `synastry_calc.py` 中性平扫、4 类框架 6 维矩阵、Ashtakoota Parihara、Kuja Dosha & Dosha-Samya、合伙审计 |
 | `references/review-protocol.md` | 断后校验 | 两阶段干净上下文独立审查协议（Phase A 证据账本 / Phase B `PASS`/`REVISE`） |
+| `references/execution-guide.md` | 执行指南 | 开工三行预检、GUB 分支、8 条结构维度、数值四级、A/B/C 易错点、75 分钟时刻表、审查契约 v4 |
+| `references/review-prompt.md` | 送审模板 | 可直接复制的审查 prompt（6 固定字段 + L1–L5 逻辑判定 + 严格 JSON 输出） |
 
 不要一次性载入全部 reference。先判断问题重心，再只读最相关的一组。
 

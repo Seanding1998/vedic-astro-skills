@@ -178,20 +178,24 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Bi-directional Jyotish synastry calculator")
     parser.add_argument("--person-a", required=True, help="JSON chart file for Person A")
     parser.add_argument("--person-b", required=True, help="JSON chart file for Person B")
-    parser.add_argument("--output", default="synastry_data.md", help="Markdown output path")
-    parser.add_argument("--json-output", default="synastry_data.json", help="JSON output path")
+    parser.add_argument("--output", default=None, help="Markdown output path（不指定则打印到 stdout）")
+    parser.add_argument("--json-output", default=None, help="JSON output path（不指定则不写盘）")
     args = parser.parse_args(argv)
 
     chart_a = json.loads(Path(args.person_a).read_text(encoding="utf-8"))
     chart_b = json.loads(Path(args.person_b).read_text(encoding="utf-8"))
     synastry = compute_synastry(chart_a, chart_b)
+    markdown = format_synastry_markdown(synastry)
 
-    Path(args.output).write_text(format_synastry_markdown(synastry), encoding="utf-8")
+    if args.output:
+        Path(args.output).write_text(markdown, encoding="utf-8")
+        print(f"Wrote {args.output} (Ashtakoota {synastry['ashtakoot']['total_score']}/{synastry['ashtakoot']['max_score']})")
+    else:
+        print(markdown)
     if args.json_output:
         Path(args.json_output).write_text(
             json.dumps(synastry, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-    print(f"Wrote {args.output} (Ashtakoota {synastry['ashtakoot']['total_score']}/{synastry['ashtakoot']['max_score']})")
     return 0
 
 

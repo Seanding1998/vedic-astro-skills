@@ -1301,8 +1301,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--time-precision", default="exact_to_minute")
     parser.add_argument("--time-source", default="unspecified")
     parser.add_argument("--offline", action="store_true", help="Disable online geocoding")
-    parser.add_argument("--output", default="structured_data_native.md", help="Markdown output path")
-    parser.add_argument("--json-output", default="structured_data_native.json", help="JSON output path")
+    parser.add_argument("--output", default=None, help="Markdown output path（不指定则打印到 stdout）")
+    parser.add_argument("--json-output", default=None, help="JSON output path（不指定则不写盘）")
     parser.add_argument("--chart-svg-output", default=None, help="South Indian D1 SVG output path (不指定则不写盘)")
     parser.add_argument("--north-svg-output", default=None, help="Optional North Indian D1 SVG output path")
     parser.add_argument("--d9-svg-output", default=None, help="Optional South Indian D9 SVG output path")
@@ -1328,15 +1328,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
-    markdown_path = Path(args.output)
-    markdown_path.parent.mkdir(parents=True, exist_ok=True)
+    markdown_path = Path(args.output) if args.output else None
+    if markdown_path is not None:
+        markdown_path.parent.mkdir(parents=True, exist_ok=True)
+    link_base = (markdown_path.parent if markdown_path is not None else Path.cwd())
 
     svg_path = Path(args.chart_svg_output) if args.chart_svg_output else None
     if svg_path is not None:
         svg_path.parent.mkdir(parents=True, exist_ok=True)
         chart["graphic_chart"] = {
             "style": "South Indian", "format": "SVG", "output": args.chart_svg_output,
-            "markdown_link": os.path.relpath(svg_path.resolve(), markdown_path.resolve().parent).replace("\\", "/"),
+            "markdown_link": os.path.relpath(svg_path.resolve(), link_base.resolve()).replace("\\", "/"),
         }
         svg_path.write_text(format_south_indian_svg(chart, "D1"), encoding="utf-8")
 
@@ -1345,7 +1347,7 @@ def main(argv: list[str] | None = None) -> int:
         nsvg_path.parent.mkdir(parents=True, exist_ok=True)
         chart["north_chart"] = {
             "style": "North Indian", "format": "SVG", "output": args.north_svg_output,
-            "markdown_link": os.path.relpath(nsvg_path.resolve(), markdown_path.resolve().parent).replace("\\", "/"),
+            "markdown_link": os.path.relpath(nsvg_path.resolve(), link_base.resolve()).replace("\\", "/"),
         }
         nsvg_path.write_text(format_north_indian_svg(chart, "D1"), encoding="utf-8")
 
@@ -1354,17 +1356,22 @@ def main(argv: list[str] | None = None) -> int:
         d9_path.parent.mkdir(parents=True, exist_ok=True)
         chart["d9_chart"] = {
             "style": "South Indian", "format": "SVG", "output": args.d9_svg_output,
-            "markdown_link": os.path.relpath(d9_path.resolve(), markdown_path.resolve().parent).replace("\\", "/"),
+            "markdown_link": os.path.relpath(d9_path.resolve(), link_base.resolve()).replace("\\", "/"),
         }
         d9_path.write_text(format_south_indian_svg(chart, "D9"), encoding="utf-8")
 
-    markdown_path.write_text(format_markdown(chart), encoding="utf-8")
+    markdown_text = format_markdown(chart)
+    if markdown_path is not None:
+        markdown_path.write_text(markdown_text, encoding="utf-8")
     if args.json_output:
         jpath = Path(args.json_output)
         jpath.parent.mkdir(parents=True, exist_ok=True)
         jpath.write_text(json.dumps(chart, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
 
-    print(f"Wrote {args.output}")
+    if markdown_path is not None:
+        print(f"Wrote {args.output}")
+    else:
+        print(markdown_text)
     if svg_path is not None:
         print(f"Wrote {args.chart_svg_output}")
     else:

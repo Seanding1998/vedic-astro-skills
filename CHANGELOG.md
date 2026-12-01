@@ -1,5 +1,85 @@
 # Changelog
 
+## v4.0.0 — 通用化管线、引擎兜底与单轮逻辑审查 (2026-12-01)
+
+### 一句话
+
+把 v3 的「单盘硬编码 + 应试式门禁」换成**任何命盘都能跑**的通用管线：数值全部由公式生成，
+审查从「复算小数点」改为「只审 5 类逻辑问题」，交付闸的 `kpi` 降级为提示而非阻断。
+
+### 新增脚本
+
+- **`scripts/vedic_fixes.py`（引擎兜底层，不改 site-packages）**
+  - 补回 **1 宫主参与的 Raja Yoga**：dashaflow `yoga.py` 从 kendra/trikona 集合里同时剔除 `{1}`，
+    导致所有「命主星 + 4/7/10/5/9 宫主」的经典组合被静默丢弃。
+  - **Parivartana 三分类重判**：引擎用 `{h1,h2} <= DUSTHANA_HOUSES` 要求双方都落凶宫，
+    现按经典口径改为「任一宫涉 6/8/12 → Dainya；涉 3 宫 → Khala；其余 → Maha」。
+    实测 1998-01-29 盘的 Jupiter–Saturn 互溶由 `Khala` 更正为 `Dainya`。
+  - **Pushkara Navamsha**：按星座元素区间直接输出九星 + 上升布尔值（此前只有文档、无计算）。
+  - **Shadbala 双口径**：同时输出 `sb_linear`（引擎线性 Dig Bala）与 `sb_strict`
+    （只在方位强宫计满额），并给 `is_strong_strict`。
+    实测火星 `sb_linear=1.14 → sb_strict=0.9687`，即 v3 R1 抓到的「严格口径未达标」现在是机器结论。
+  - **D9 尊贵**改用 Panchadha-Maitri 复合关系，与 D1 枚举统一（旧实现返回 `ordinary`，与主盘不一致）。
+    `_kala_bala` 与 `_saptavargaja_bala` 的引擎简化口径**只标注不重算**，写入 `shadbala_caliber`。
+- **`scripts/precompute_and_render.py`（取代 `build_figures.py` / `make_deliverable.py`）**
+  - `figures`：按 `planets[name]` 键名动态取值，**杜绝经度字典反查与写死字面量**；
+    燃烧阈值查 `dashaflow.constants.COMBUSTION_ORBS`、Dasha 漂移率与月亮燃烧余量用
+    **±1 分钟数值微分**、均时差 EoT 由 **Swiss Ephemeris 太阳赤经现算**、四支时标各自**重新排盘**取上升。
+    复现校验（v3 硬编码 → v4 公式值）：`13.8248 → 13.8248`、`1.9415 → 1.9408`、
+    `-13.05 → -13.025`、`29.7333 → 29.73`、`79.08 → 79.08`、`14.73 → 14.73`。
+  - `render`：脚本直出基础落点表、C1–C11、SAV/BAV、Shadbala 双口径、燃烧余量、Pushkara、
+    Vimshopaka、四支时标、全部换座临界；AI 只填白话槽位；**完整切分 8 个 section**
+    （含此前被漏掉的「四、初步方向」与「附录 D」）；`report.meta.json` 保留真实数值、
+    时间戳与 `input_fingerprint`（不再删空字段躲 `mismatch`）。
+- **`scripts/delivery_check.py`（从个人学习库迁入并修复）**
+  - `cmd_kpi` 改为扫「标题 + 正文」（实测同一份报告：旧版 `caliber=0`，新版 `caliber=42`）。
+  - **`kpi` 降级 Warn-only**，不达标只打印 `kpi=warn`，退出码仍为 0；CI 需阻断时加 `--strict-kpi`。
+  - `preflight` 对 `caliber.json` 与主盘 `structured_data_native.json` / `time_scan_*.json`
+    做**真实值比对**（lat/lon/tz/ayanamsa/node），并新增跨轮 **`input_fingerprint`**（输入参数 SHA）
+    与 `dasha_frame` 一致性校验。
+  - 新增 `--require-closure-block`，守 SKILL.md 强制的「=== 验证闭环完成 ===」确认块；
+    `hygiene` 放行 `dist/*.html`。
+
+### 计算器修正（`scripts/vedic_native_calculator.py` / `location_resolver.py`）
+
+- **Dasha 锚点改为出生物理时刻**（`dasha_frame=physical_utc`）：新增
+  `location_resolver.resolve_birth_instant()`，IANA 时区与等效固定偏移给出同一个 `birth_utc`；
+  MD/AD 边界新增 `start_utc / full_start_utc / end_utc` 帧不变量。
+  - `dasha.current` 改由 `current_dasha_chain()` 计算，与 `dasha_tree` 同帧；
+    引擎原值保留在 `dasha.engine_current` 作对照。
+  - 实测：`1988-06-15 12:00 Asia/Shanghai` 与 `+09:00`（同为 UTC+9）→ `birth_utc` 与全部
+    MD 边界 **0 秒差**；`Asia/Tokyo` 与 `+09:00` 的树与 current **逐字节相同**。
+    修正前同一物理时刻在固定偏移路径下会整体错位（`prana end` 差一天）。
+- **不再向 CWD 偷写 SVG**：`--chart-svg-output` 默认改为 `None`，未显式指定时不写盘
+  （v3 曾把 `vedic_chart_d1.svg` 写进用户学习库根目录）。
+- **`.se1` 星历自动探测**：`--ephe-path` → `VEDIC_EPHE_PATH` → `scripts/ephe` → `ephe`
+  → `%LOCALAPPDATA%\vedic-ephe` → `~/.local/share/vedic-ephe` → pyswisseph `ephe`；
+  全部缺失时回退 Moshier，并在 `metadata.ephemeris_source` 记为 `moshier-fallback`。
+  实测本机命中 `localappdata:vedic-ephe` → `full (custom ephemeris path)`。
+
+### 文档与审查契约
+
+- 新增 **`references/execution-guide.md`**（v4 通用版执行指南）与
+  **`references/review-prompt.md`**（可直接复制的送审 prompt，严格 JSON 输出）。
+- **审查契约 v4**：1 轮上限、仅 S1/S2 阻断、容差（时刻 ≤2s / 角度 ≤1′ / 日期 ≤1 天）、
+  **退出小数点复算**，只审 L1–L5：定性 vs 严格口径、双宫主两面、静态格局 vs Dasha 激活期、
+  零背景专名偷渡与巴纳姆、零事件高先验事件凑命中率（强制 1–2 个高区分度问题）。
+- 修正 `references/natal-overview.md` 的 **C3 D9 公式**（pada 号 ≠ 星座内九分序号）。
+- `references/core-framework.md` 冻结 **Dig Bala 严格口径 / 1L Raja Yoga / Parivartana 三分类**。
+- `references/review-protocol.md` 顶部声明改为指向新契约（原 fail-closed 条款仅在无 override 时生效）。
+
+### 测试与 CI
+
+- 新增 `tests/test_v4_pipeline.py`（24 项）：1L Raja、BPHS 相位、Parivartana、Pushkara、
+  严格 Dig Bala、D9 公式、1986–1991 夏令时帧一致性、`.se1` 探测与回退、
+  `precompute/render` 全链路、`delivery_check` 四个子命令（含漂移与负例）、
+  年份可追溯白名单。
+- 全量 `python -m unittest discover -s tests -p "test_*.py"` → **34 项全绿**（Python 3.11/3.13 均验证）。
+- CI 新增「CWD 不写 SVG」「v4 管线 + 门禁 + HTML 打包」「星历来源必须显式记录」三个步骤。
+- **跨盘端到端盲测**（库外临时目录）：案例 A 双子上升零事件盘、案例 B 1988 夏令时盘、
+  案例 C 巨蟹上升 6 事件两阶段盘 —— 三次 `delivery_check all` 均 `ALL=ok`、C1–C11 11/11、
+  各 8 个 section，案例 C 第二阶段产出单文件 HTML。
+
 ## v1.6.0 — 英文 Reference 架构重构、三层调度与六大生活专题深度扩充 (2026-12-01)
 
 ### 架构重构

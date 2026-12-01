@@ -926,6 +926,11 @@ def render_report(chart: dict[str, Any], figs: dict[str, Any], slots: dict[str, 
     h4, s4 = slot_heading("四、", "四、初步方向")
     appendix_slots = slots.get("appendices") or {}
 
+    event_years = sorted({
+        int(str(y)) for y in (list(slots.get("event_years") or []) + list(s3.get("years") or []))
+        if str(y).isdigit()
+    })
+
     sections: dict[str, str] = {}
     full: list[str] = []
     full.append(f"# {slots.get('title') or '吠陀命盘报告'}")
@@ -962,12 +967,11 @@ def render_report(chart: dict[str, Any], figs: dict[str, Any], slots: dict[str, 
     # ---- 三、既往事件回看
     body3 = [f"## {h3}", ""]
     body3.extend(_prose_lines(s3.get("prose")))
-    years = [int(y) for y in (s3.get("years") or slots.get("event_years") or []) if str(y).isdigit()]
-    if years:
+    if event_years:
         body3.append("")
         body3.append("**事件年份对应的 MD-AD 窗口**（脚本直出）")
         body3.append("")
-        body3.extend(windows_table(chart, sorted(set(years))))
+        body3.extend(windows_table(chart, event_years))
     sections["03-既往事件回看.md"] = "\n".join(body3).strip() + "\n"
     full.extend(body3)
     full.append("")
@@ -1116,6 +1120,7 @@ def render_report(chart: dict[str, Any], figs: dict[str, Any], slots: dict[str, 
             f"{md.get('ayanamsa_mode')} / {md.get('node_mode')} / {md.get('ephemeris_accuracy')}"
         ),
         "notes": [str(n) for n in (slots.get("notes") or [])],
+        "event_years": event_years,
         "generated_at": generated_at,
         "input_fingerprint": figs["meta"]["input_fingerprint"],
         "figures_count": len(figs.get("figures") or {}),

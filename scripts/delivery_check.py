@@ -308,11 +308,42 @@ def cmd_preflight(a) -> bool:
 
 # ---------------------------------------------------------------- numbers
 
+def harvest_years(obj: Any, acc: set) -> None:
+    """收集可追溯的 4 位年份（大运边界、事件年表、生成时间戳）。
+
+    年份是**日历引用**而不是测量值：只要它能在大运时间线或 `event_years` 里找到，
+    正文写「2008 年」就是有出处的，不算凭空数字。
+    """
+    if isinstance(obj, dict):
+        for v in obj.values():
+            harvest_years(v, acc)
+    elif isinstance(obj, list):
+        for v in obj:
+            harvest_years(v, acc)
+    elif isinstance(obj, bool):
+        return
+    elif isinstance(obj, int):
+        if 1800 <= obj <= 2200:
+            acc.add(obj)
+    elif isinstance(obj, str):
+        for m in re.finditer(r"\b(1[89]\d{2}|2[01]\d{2})\b", obj):
+            acc.add(int(m.group(1)))
+
+
 def cmd_numbers(a) -> bool:
     rep = Path(a.report).read_text(encoding="utf-8")
     data = json.loads(Path(a.figures).read_text(encoding="utf-8"))
     pool: set = set()
     collect_numbers(data, pool)
+    year_pool: set = set()
+    harvest_years(data, year_pool)
+    meta_text = ""
+    if a.meta and Path(a.meta).is_file():
+        meta_text = Path(a.meta).read_text(encoding="utf-8")
+        try:
+            harvest_years(json.loads(meta_text), year_pool)
+        except Exception:  # noqa: BLE001
+            harvest_years(meta_text, year_pool)
     for t in data.get("transitions", []):
         if isinstance(t, dict):
             for v in t.values():
@@ -325,6 +356,8 @@ def cmd_numbers(a) -> bool:
 
     for m in NUM_UNIT.finditer(plain):
         raw, unit = float(m.group(1)), m.group(2)
+        if unit == "年" and float(raw).is_integer() and int(raw) in year_pool:
+            continue
         val = raw * UNIT_TO_MIN.get(unit, 1.0) if unit in UNIT_TO_MIN else raw
         if not (near(val, pool) or near(raw, pool)):
             unreferenced.append(m.group(0))
@@ -339,13 +372,12 @@ def cmd_numbers(a) -> bool:
     unreferenced = sorted(set(unreferenced))
 
     mismatch: list[str] = []
-    if a.meta and Path(a.meta).is_file():
-        meta = Path(a.meta).read_text(encoding="utf-8")
-        for m in HHMMSS.finditer(meta):
+    if meta_text:
+        for m in HHMMSS.finditer(meta_text):
             tok = m.group(1)
             if tok not in rep and tok not in {str(p) for p in pool}:
                 mismatch.append(f"meta-only:{tok}")
-        for m in NUM_UNIT.finditer(meta):
+        for m in NUM_UNIT.finditer(meta_text):
             if m.group(0) not in rep:
                 mismatch.append(f"meta-only:{m.group(0)}")
     mismatch = sorted(set(mismatch))

@@ -521,6 +521,32 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1, proc.stdout)
         self.assertIn("42 分钟", proc.stdout)
 
+    def test_numbers_allows_declared_event_years_only(self) -> None:
+        figs = {
+            "meta": {"model_id": "m"},
+            "figures": {"x": {"value": 1.0, "unit": "deg", "model_id": "m", "script_sha": "s"}},
+            "transitions": [],
+            "dasha_mahadasha": [{"lord": "Saturn", "start": "2014-02-09", "end": "2033-02-09"}],
+        }
+        meta = {"event_years": [2008, 2014], "generated_at": "2026-12-01T00:00:00Z"}
+        figures_path = self.tmp / "figs-years.json"
+        figures_path.write_text(json.dumps(figs), encoding="utf-8")
+        meta_path = self.tmp / "meta-years.json"
+        meta_path.write_text(json.dumps(meta), encoding="utf-8")
+
+        ok_report = self.tmp / "years-ok.md"
+        ok_report.write_text("## 一、正文\n2008 年入学，2014 年入职。\n", encoding="utf-8")
+        ok = self._run(str(SCRIPTS / "delivery_check.py"), "numbers", "--report", str(ok_report),
+                       "--figures", str(figures_path), "--meta", str(meta_path))
+        self.assertEqual(ok.returncode, 0, ok.stdout)
+
+        bad_report = self.tmp / "years-bad.md"
+        bad_report.write_text("## 一、正文\n1876 年入学。\n", encoding="utf-8")
+        bad = self._run(str(SCRIPTS / "delivery_check.py"), "numbers", "--report", str(bad_report),
+                        "--figures", str(figures_path), "--meta", str(meta_path))
+        self.assertEqual(bad.returncode, 1, bad.stdout)
+        self.assertIn("1876", bad.stdout)
+
     def test_hygiene_blocks_stray_files(self) -> None:
         deliver = self.tmp / "hyg"
         deliver.mkdir(exist_ok=True)

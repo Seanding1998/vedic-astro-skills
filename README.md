@@ -135,10 +135,15 @@ python scripts/build_report_html.py <report-folder>
 │   ├── calculator.md                     # 原生计算器契约与约束
 │   ├── rectification.md                  # time_scan 出生时间校准流程
 │   ├── synastry.md                       # synastry 双人合盘与合伙评估流程
-│   └── review-protocol.md                # 两阶段干净上下文独立审查协议
+│   ├── review-protocol.md                # 两阶段干净上下文独立审查协议
+│   ├── execution-guide.md                # 执行指南（预检/GUB/8 维度/易错点/审查契约 v4）
+│   └── review-prompt.md                  # 送审 prompt 模板（L1–L5 逻辑判定 + JSON 输出）
 ├── scripts/
 │   ├── vedic_native_calculator.py        # 原生全盘计算 + SVG + 规则/点位下沉
-│   ├── location_resolver.py              # 省县乡 / 经纬度与时区解析
+│   ├── location_resolver.py              # 省县乡 / 经纬度、时区与出生物理时刻解析
+│   ├── vedic_fixes.py                    # 引擎兜底：1L Raja / Parivartana / Pushkara / sb_strict
+│   ├── precompute_and_render.py          # v4 通用预计算（figures/caliber）与全章节渲染
+│   ├── delivery_check.py                 # 交付机械闸：preflight/numbers/hygiene/kpi
 │   ├── dasha_query.py                    # 5 级 Vimshottari 按需切片查询
 │   ├── time_scan.py                      # 出生时间校准与二分法秒级换座
 │   ├── synastry_calc.py                  # 双向叠盘与 Ashtakoota 计算
@@ -146,8 +151,46 @@ python scripts/build_report_html.py <report-folder>
 │   ├── jhora_markdown_bridge.py          # JHora 导出解析桥接
 │   └── build_report_html.py              # 报告 HTML 打包
 └── tests/
-    └── test_native_calculator.py         # 全量回归测试（10 项）
+    ├── test_native_calculator.py         # 既有回归测试（10 项）
+    └── test_v4_pipeline.py               # v4 管线回归（24 项）
 ```
+
+---
+
+## v4 交付管线（推荐流程）
+
+```bash
+# 1) 排盘（不指定 --chart-svg-output 时不会向 CWD 写任何 SVG）
+python scripts/vedic_native_calculator.py --date 1993-07-04 --time 06:32 \
+  --lat 22.5431 --lon 114.0579 --tz Asia/Shanghai --place 深圳 \
+  --output WORK/native.md --json-output WORK/structured_data_native.json
+
+# 2) 出生时间校准（可选，但换座临界必须跑）
+python scripts/time_scan.py --date 1993-07-04 --time 06:32 \
+  --lat 22.5431 --lon 114.0579 --tz Asia/Shanghai --window 20 --step 2 \
+  --json-output WORK/time_scan_narrow.json --output WORK/time_scan_narrow.md
+
+# 3) 批量预计算（唯一数值来源：figures.json / caliber.json）
+python scripts/precompute_and_render.py figures --chart WORK/structured_data_native.json \
+  --out WORK --scan-narrow WORK/time_scan_narrow.json
+
+# 4) 渲染报告（AI 只填 slots 里的白话，表格与 meta 由脚本直出）
+python scripts/precompute_and_render.py render --chart WORK/structured_data_native.json \
+  --figures WORK/figures.json --slots slots.json --deliver DELIVER
+
+# 5) 交付闸（kpi 默认仅提示；CI 需阻断时加 --strict-kpi）
+python scripts/delivery_check.py all --work WORK --deliver DELIVER \
+  --report DELIVER/命盘报告.md --meta DELIVER/report.meta.json
+
+# 6) 打包单文件 HTML
+python scripts/build_report_html.py DELIVER
+```
+
+`.se1` 星历探测顺序：`--ephe-path` → `VEDIC_EPHE_PATH` → `scripts/ephe` → `ephe`
+→ `%LOCALAPPDATA%\vedic-ephe` → `~/.local/share/vedic-ephe` → pyswisseph 自带 `ephe`。
+全部缺失时回退 Moshier reduced，并在 `metadata.ephemeris_source` 显式记为
+`moshier-fallback`（CI 环境即走这条路径，测试不依赖具体星历）。
+
 
 ---
 
@@ -164,8 +207,11 @@ python scripts/build_report_html.py <report-folder>
 ## 本地开发与验证
 
 ```bash
-python -m py_compile scripts/vedic_native_calculator.py scripts/location_resolver.py scripts/dasha_query.py scripts/time_scan.py scripts/synastry_calc.py scripts/chart_sanity_check.py scripts/jhora_markdown_bridge.py
-python -m unittest discover -s tests -p "test_native_calculator.py" -v
+python -m py_compile scripts/vedic_native_calculator.py scripts/location_resolver.py \
+  scripts/dasha_query.py scripts/time_scan.py scripts/synastry_calc.py \
+  scripts/chart_sanity_check.py scripts/jhora_markdown_bridge.py \
+  scripts/vedic_fixes.py scripts/precompute_and_render.py scripts/delivery_check.py
+python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
 ---

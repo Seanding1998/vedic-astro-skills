@@ -2,215 +2,173 @@
 
 [![Native calculator validation](https://github.com/Seanding1998/vedic-astro-skills/actions/workflows/native-calculator.yml/badge.svg?branch=main)](https://github.com/Seanding1998/vedic-astro-skills/actions/workflows/native-calculator.yml)
 
-面向中文吠陀占星（Jyotish）分析的 skill 与可验证数据工具。项目以 `SKILL.md` 为智能体入口，按完整命盘、事业、婚姻、时间与场域等问题主动路由到相应参考框架。
+面向中文吠陀占星（Jyotish）的**一键排盘、算术校验与结构化研判** Skill 套件。以根目录 `SKILL.md` 为单一智能体入口，按完整命盘、事业、婚姻、出生时间校准、双人合盘与迁移场域等问题主动路由到对应参考规则与本地脚本。
 
-除了解析 Jagannatha Hora（JHora）导出，本仓库还提供基于出生信息的原生 D1 与 SAV/BAV 计算路径。所有精确数值结论都应先经过机器校验，而不是由模型手工读表或心算。
+所有精确数值结论（行星落座、D9/D10 分盘、SAV/BAV、Shadbala、Vimshottari 运程、规则下沉字段）均先经过本地 Python 计算与机器守恒校验，不靠大模型心算或手工读表补造数据。
 
-## 能力概览
+---
 
-| 能力 | 状态 | 数据来源 / 校验 |
+## 核心能力（v1.5.0）
+
+| 能力 | 状态 | 实现与校验方式 |
 | --- | --- | --- |
-| JHora markdown/PDF 导入 | 已支持 | `jhora_markdown_bridge.py` 与 `chart_sanity_check.py` |
-| 紧凑 Ashtakavarga 表解析 | 已支持 | 支持 JHora `3x3` 边框格式 |
-| 一键地理编码与时间处理 | 已支持 | `location_resolver.py`（严格 `省+县/区/县级市+乡/镇/街道` 或经纬度 + 中国夏令时） |
-| 原生全盘排盘（D1–D60 / D9 / D10） | 已支持 | `dashaflow`（Swiss Ephemeris、TRUE_CITRA/Lahiri、Mean Node） |
-| 图形盘面绘制 | 已支持 | 原生生成南印度式 / 北印度式 D1 与 D9 SVG |
-| 完整 5 级 Vimshottari & 按需查询 | 已支持 | 9 MD / 81 AD / 729 PD + `dasha_query.py` 按需切片，R9 校验 |
-| Shadbala & Jaimini & ±4m 稳定性 | 已支持 | 六重力量、7K/8K、AL/UL/Karakamsha、时间边界敏感度 |
-| 规则下沉自检 | 已支持 | P1.2 `lunar_phase`、`mercury_nature`（BPHS 3.11）、`lagna_contrast`（4 条反差） |
-| 出生时间校准 & 双人合盘 | 已支持 | `time_scan.py`（二分秒级换座）与 `synastry_calc.py`（双向叠盘 + Ashtakoota） |
-| SAV/BAV 原生计算与守恒校验 | 已支持 | SAV=337、BAV 行常量、BAV 到 SAV 列和（`chart_sanity_check.py`） |
-| 独立智能体断后校验 | 已支持 | 只能由新启动、无历史上下文子代理执行的两阶段证据账本审查；固定 PASS/REVISE 门槛 |
+| **一键排盘（`省县乡` / 经纬度）** | 已支持 | `location_resolver.py` 严格校验 `省 + 县（区/县级市）+ 乡（镇/街道）` 或经纬度直传；中国大陆默认 `Asia/Shanghai` 正确处理 1986–1991 历史夏令时 |
+| **全盘与分盘计算（D1–D60）** | 已支持 | `vedic_native_calculator.py` 基于 `dashaflow`（Swiss Ephemeris）+ `tzdata` 跨平台运行，产出 D1 及 14 张分盘（D9/D10/D4/D5 等） |
+| **图形盘面绘制** | 已支持 | 原生生成南印度式 D1 SVG，可选北印度式菱形 D1 SVG 与南印度式 D9 SVG |
+| **完整 5 级 Vimshottari & 按需切片** | 已支持 | JSON 保存完整 9 MD / 81 AD / 729 PD `dasha_tree`（出生首运按标准虚始对齐），配合 `dasha_query.py` 按年份或主运按需查询 |
+| **Shadbala / Jaimini / ±4m 稳定度** | 已支持 | 输出六重力量、Ishta/Kashta Phala、7K/8K Chara Karaka、AL/UL/Karakamsha 与出生时间 ±4 分钟稳定性判定 |
+| **规则下沉自检** | 已支持 | 脚本直接产出 P1.2 月相盈亏自然吉凶（`lunar_phase`）、BPHS 3.11 水星同宫转凶（`mercury_nature`）与 4 条 Lagna 反差信号（`lagna_contrast`） |
+| **SAV/BAV 算术校验门** | 已支持 | `chart_sanity_check.py` 执行 `R1–R10` 校验（SAV=337、7 星 BAV 行常量、BAV→SAV 列和、Rahu/Ketu 对冲、Dasha 序列等） |
+| **出生时间校准（`time_scan`）** | 已支持 | `time_scan.py` 分钟级扫描候选时间窗，二分法秒级定位 D1/D9/D10 换座时刻 |
+| **双人合盘（`synastry`）** | 已支持 | `synastry_calc.py` 输出 Ashtakoota 36 分明细、Kuja Dosha 校核与双向整宫叠盘 |
+| **JHora Markdown / PDF 导入** | 已支持 | `jhora_markdown_bridge.py` + `chart_sanity_check.py` 支持 JHora 紧凑 `3×3` Ashtakavarga 边框表解析 |
+| **独立智能体断后校验** | 已支持 | 交付个人化结论前，由新启动、无历史上下文子代理执行两阶段证据账本审查（固定 `PASS` / `REVISE` 门槛） |
 
-本地排盘能力、CNWU16 上游实现、隔离安装结果和接入条件见[排盘能力调研与接入评估](排盘能力调研与接入评估.md)。
+---
 
-## 两条数据路径
+## 两条数据入口
 
-### 1. 已有 JHora 导出
+### 1. 输入生日与出生地点一键排盘（推荐）
 
-如果已有 JHora markdown、PDF 解析文本或结构化 JSON，优先走已有导入和校验链：
-
-```bash
-python scripts/chart_sanity_check.py <chart-input.json-or-jhora.md>
-```
-
-JHora 紧凑 Ashtakavarga 表可被结构化为 SAV/BAV 数据，并自动检查：
-
-- SAV 12 星座总和是否为 `337`
-- Sun 至 Saturn 的 BAV 逐行常量
-- 每个星座的 BAV 列和是否等于 SAV
-
-### 2. 只有出生信息
-
-当具备出生日期、当地钟表时间、经纬度及 IANA 时区时，可直接生成原生结构化命盘。必须提供经纬度和时区，不能只用城市名猜测。
-
-安装运行时依赖：
+安装依赖（跨平台适用 Windows / macOS / Linux）：
 
 ```bash
 python -m pip install -r requirements-native-calculator.txt
 ```
 
-运行示例：
+使用 **`省 + 县（区/县级市）+ 乡（镇/街道）`** 地址直接排盘：
 
 ```bash
 python scripts/vedic_native_calculator.py \
-  --date 2002-12-11 \
-  --time 20:47 \
-  --lat 25.4333 \
-  --lon 119.0 \
-  --tz Asia/Shanghai \
-  --place Quanzhou \
+  --birth "1990-05-15 14:30" \
+  --place "四川省平武县南坝镇" \
   --require-ashtakavarga \
+  --output structured_data_native.md \
+  --json-output structured_data_native.json \
+  --chart-svg-output vedic_chart_d1.svg \
+  --north-svg-output vedic_chart_d1_north.svg \
+  --d9-svg-output vedic_chart_d9.svg
+```
+
+或直接传入经纬度与 IANA 时区（支持 `--offline` 纯离线运行）：
+
+```bash
+python scripts/vedic_native_calculator.py \
+  --date 2002-12-11 --time 20:47 \
+  --lat 25.4333 --lon 119.0 --tz Asia/Shanghai \
+  --place Quanzhou --offline --require-ashtakavarga \
   --output structured_data_native.md \
   --json-output structured_data_native.json
 ```
 
-随后使用共享校验器复核生成的 JSON：
+随后运行共享校验器复核全部 `R1–R10` 指标，并可按需切片查询细粒度 Dasha：
 
 ```bash
 python scripts/chart_sanity_check.py structured_data_native.json
+python scripts/dasha_query.py structured_data_native.json --year 2026 --level pd
 ```
 
-`--require-ashtakavarga` 会在 SAV/BAV 无法产生时直接失败。只有 SAV 总和、BAV 行常量和 BAV 到 SAV 列和均通过时，才应在分析中采用 SAV/BAV 数值结论。
+### 2. 已有 JHora 导出（Markdown / PDF 文本 / JSON）
 
-## 原生 SAV/BAV 的实现边界
+```bash
+python scripts/chart_sanity_check.py <chart-input.json-or-jhora.md>
+```
 
-原生计算器将 Swiss Ephemeris 计算出的 D1 星座落点输入 PyJHora 的公开 Ashtakavarga API。这样避免了让两个排盘层重复调用同一进程中的 Swiss Ephemeris 全局状态，同时仍使用 PyJHora 的 BAV/SAV 规则矩阵。
+---
 
-固定约定：
+## 专项工具脚本
 
-- Ayanamsa：`TRUE_CITRA`
-- 节点：Mean Node Rahu，Ketu 固定为 Rahu + 180 度
-- 宫位：从 Lagna 起的 Whole-sign houses
-- SAV/BAV：必须完成三项算术一致性检查
+### 出生时间校准扫描
 
-GitHub Actions 会在计算器、校验器、测试或运行时依赖发生变化时自动运行原生 SAV/BAV 回归。
+```bash
+python scripts/time_scan.py \
+  --date 1990-05-15 --time 14:30 \
+  --place "四川省平武县南坝镇" \
+  --window 30 --step 1 \
+  --output time_scan_result.md \
+  --json-output time_scan_result.json
+```
 
-## 用作 Skill
+### 双人合盘双向叠盘
 
-支持本地 skill 的智能体环境中，以根目录的 `SKILL.md` 作为入口。它会根据用户问题选择最相关的 reference：
+```bash
+python scripts/synastry_calc.py \
+  --person-a person_a.json \
+  --person-b person_b.json \
+  --output synastry_data.md \
+  --json-output synastry_data.json
+```
 
-| 用户意图 | 主要参考 |
-| --- | --- |
-| 完整命盘、总览 | `references/总盘.md` |
-| 事业、工作、赚钱 | `references/事业.md` |
-| 婚姻、感情、关系 | `references/婚姻.md` |
-| 迁移、城市比较、时间与地点 | `references/窗口与场域.md` |
-| 术语与验证框架 | `references/术语框架.md` |
-| 出生信息直算 | `references/calculator.md` |
+### 报告打包为单文件 HTML
 
-用户提供完整出生信息但没有 JHora 导出时，入口路由会先选择 `references/calculator.md`，完成机器可校验的数据生成后，再进入总盘或专题分析。
+```bash
+python scripts/build_report_html.py <report-folder>
+```
+
+---
+
+## 算力约定与边界
+
+- **岁差（Ayanamsa）**：默认 `true_citra`（True Chitrapaksha），可通过 `--ayanamsha` 切换 `lahiri`、`lahiri_icrc`、`raman`、`krishnamurti`、`krishnamurti_vp291`、`yukteshwar`、`fagan_bradley`。
+- **交点与宫位**：Mean Node Rahu（Ketu 固定对冲 180°）；D1 及分盘采用整宫制（Whole-Sign Houses）。
+- **地点精度拦截**：当未传入 `--lat` / `--lon` 时，仅接受精确到街道/乡镇（`省 + 县/区/县级市 + 乡/镇/街道`）的中文地址或坐标字符串，拒绝仅输入省份、地级市或区县，防止上升点与分盘经度漂移。
+
+---
 
 ## 项目结构
 
 ```text
 .
-├── SKILL.md                              # 智能体总入口和路由规则
+├── SKILL.md                              # 智能体总入口与按需路由规则
+├── README.md
+├── CHANGELOG.md
+├── requirements-native-calculator.txt
 ├── references/
-│   ├── calculator.md                     # 原生计算器使用与边界
+│   ├── calculator.md                     # 原生计算器契约与约束
 │   ├── 审查与断后校验.md                  # 两阶段独立审查协议
 │   ├── 总盘.md
 │   ├── 事业.md
 │   ├── 婚姻.md
-│   ├── 术语框架.md
-│   └── 窗口与场域.md
+│   ├── 出生时间校准.md                    # time_scan 校准流程
+│   ├── 合盘.md                           # synastry 双人合盘流程
+│   ├── 窗口与场域.md
+│   └── 术语框架.md
 ├── scripts/
-│   ├── vedic_native_calculator.py        # 原生 D1 + SAV/BAV
-│   ├── chart_sanity_check.py             # 共享数据校验器
-│   ├── jhora_markdown_bridge.py          # JHora markdown 结构化导入
+│   ├── vedic_native_calculator.py        # 原生全盘计算 + SVG + 规则下沉
+│   ├── location_resolver.py              # 省县乡 / 经纬度与时区解析
+│   ├── dasha_query.py                    # 5 级 Vimshottari 按需切片查询
+│   ├── time_scan.py                      # 出生时间校准与二分法秒级换座
+│   ├── synastry_calc.py                  # 双向叠盘与 Ashtakoota 计算
+│   ├── chart_sanity_check.py             # 共享 R1–R10 校验器
+│   ├── jhora_markdown_bridge.py          # JHora 导出解析桥接
 │   └── build_report_html.py              # 报告 HTML 打包
-├── tests/
-│   └── test_native_calculator.py          # SAV/BAV 回归测试
-├── requirements-native-calculator.txt
-└── CHANGELOG.md
+└── tests/
+    └── test_native_calculator.py         # 全量回归测试（9 项）
 ```
 
-## 开发与验证
+---
 
-在已安装依赖的环境中运行：
+## 独立智能体审查与路由纪律
+
+本 Skill 按标准文件型 Skill Contract 编排，并强制执行质量门控：
+
+1. **按需路由**：`SKILL.md` 根据用户意图只读取必要 `references/*.md`，避免无关规则污染上下文。
+2. **先验盘、后研判**：任何数值与窗口判断均须来自已校验的 `chart_sanity_check.py` / `dasha_query.py` 输出；验证闭环未通过时降级输出，不强行拆盘。
+3. **两阶段独立审查**：交付个人化解读、时间窗口、报告或精确数值前，必须由新启动、不继承对话历史的干净上下文子代理先建立独立证据账本（Phase A），再对照候选答案输出 `PASS` / `REVISE`（Phase B）。详见 [references/审查与断后校验.md](references/审查与断后校验.md)。
+
+---
+
+## 本地开发与验证
 
 ```bash
-python -m py_compile scripts/vedic_native_calculator.py scripts/chart_sanity_check.py scripts/jhora_markdown_bridge.py
+python -m py_compile scripts/vedic_native_calculator.py scripts/location_resolver.py scripts/dasha_query.py scripts/time_scan.py scripts/synastry_calc.py scripts/chart_sanity_check.py scripts/jhora_markdown_bridge.py
 python -m unittest discover -s tests -p "test_native_calculator.py" -v
 ```
 
-当前 CI 回归覆盖：
-
-- 9/9 行星完整性
-- Rahu/Ketu 对冲
-- SAV 总分 `337`
-- BAV 逐行常量
-- BAV 与 SAV 的逐列守恒
-- 原生 Nakshatra / pada 字段与共享校验器的兼容性
-- CLI 生成 JSON 后的二次校验
-
-## 相对原始分支的改进
-
-本仓库 fork 自 [CNWU16/vedic-astro-skills](https://github.com/CNWU16/vedic-astro-skills)。原项目持续提供覆盖多平台与多模块的完整能力；本分支的目标不同：将吠陀命盘分析收束为一个可直接挂载、可按主题路由、可追溯数值来源的中文 skill。
-
-| 维度 | 原始分支的分发形态 | 本分支的改进重点 |
-| --- | --- | --- |
-| Skill 入口 | 面向不同宿主维护多套分发目录 | 根目录只有一个 `SKILL.md` 入口；规则和相对资源均可直接被标准文件型 skill loader 读取 |
-| 路由方式 | 计算、专题与平台适配以模块组织 | 以用户问题为中心：完整命盘、事业、婚姻、时间与场域、出生信息直算分别进入最小必要 reference |
-| 数据优先级 | 可从多种计算与输出模块取得结果 | 明确为“原始资料 / 原生直算 → 结构化 JSON → 共享校验 → 解释”的单向链，数值不能跳过校验直接进入结论 |
-| JHora Ashtakavarga | JHora 可作为计算与导出来源 | 将紧凑 `3x3` 表格当作一等输入，精确提取 SAV/BAV，并强制检查 SAV=337、BAV 行常量、BAV 到 SAV 列和 |
-| 无 JHora 时 | 需要选择相应计算模块 | 出生日期、当地时间、经纬度和 IANA 时区齐全时，直接走原生 D1 + PyJHora Ashtakavarga 矩阵，输出与导入路径相同的可校验 JSON |
-| 质量门槛 | 模块级能力由各宿主环境调用 | 对原生计算器建立可重复 CI：依赖安装、语法编译、SAV/BAV 回归和共享校验器二次验证一起执行 |
-| 交付前审查 | 各宿主可自行决定如何审核模块产物 | 本分支强制作者与审查分离：新启动、无历史上下文代理先独立形成证据账本，再给出 PASS/REVISE；作者不能审自己的结论 |
-| 中文研判交付 | 提供通用框架与跨平台能力 | 将分层推断、证据双重支撑、出生时间不稳降级、验证闸门和专题交付下限固化在统一入口 |
-
-这些改进的重点不是增加术语或展示更多表格，而是减少代理在实际对话中的自由发挥空间：同一类输入会进入同一条数据链；不完整或不一致的数据会降级；SAV/BAV 数值必须先通过算术守恒检查。
-
-## 标准 Skill 路由
-
-这是一个按通用文件型 skill contract 编排的 skill：
-
-- 根目录 `SKILL.md` 是唯一入口，负责触发范围、强约束和主动路由。
-- `references/` 存放按问题域拆分的规则；入口只读取当前问题所需的文件，不把全部专题一次性塞入上下文。
-- `scripts/` 只负责可执行的数据提取、原生计算、校验与报告包装；脚本输出不会绕开 `SKILL.md` 的证据和降级规则。
-- 入口禁止把 reference 菜单抛给用户。它根据问题重心主动选择路径，并在最终回答中只呈现结论、数据依据和必要的限制。
-
-实际路由如下：
-
-```text
-已有 JHora markdown / PDF 解析文本
-  -> jhora_markdown_bridge.py 或 chart_sanity_check.py
-  -> SAV/BAV 与基础盘面校验
-  -> 总盘 / 事业 / 婚姻 / 时间与场域专题
-
-出生日期 + 当地时间 + 经纬度 + IANA 时区
-  -> vedic_native_calculator.py --require-ashtakavarga
-  -> structured_data_native.json
-  -> chart_sanity_check.py
-  -> 按用户问题进入相应专题 reference
-
-资料缺失、OCR 不可辨认或校验失败
-  -> 明确标记缺口
-  -> 降低结论置信度
-  -> 不用未验证的 SAV/BAV 或精确时间结论补造答案
-
-个人化结论、精确数值或报告交付
-  -> 数据校验完成，形成候选答案
-  -> 新启动的干净上下文代理先建立独立证据账本
-  -> 再接收候选答案，输出 PASS / REVISE
-  -> 非 PASS、超时或上下文泄漏均阻断交付；重大修订换新代理复审
-```
-
-这种编排的优势是可移植与可控：支持标准 `SKILL.md` / `references/` 约定的宿主只需要加载一个入口文件；代理在一次对话中只取得相关知识和必要工具，不会因平台分发目录或无关专题而扩大上下文、混淆路由。
-
-## 独立智能体审查（断后校验）
-
-本分支把“断后校验”做成了交付前的独立质量门，而不是作者给自己答案的润色。命盘解读、专题结论、时间窗口、报告和精确数值必须先通过一个**新启动、不继承起草对话历史**的审查代理。
-
-流程分两段：审查代理先只看到原始问题、适用规则、允许背景和已验证数据，独立形成“证据能支持什么主张”的账本；候选答案只会在账本封存后交给它对照。这样不会让候选措辞提前锚定审查结论，也不会把起草代理的隐藏推理、内部路由、自我评价或中间稿泄漏给审查者。
-
-审查输出固定的机器可读 `PASS` / `REVISE` verdict。**这项审查只能由新启动、干净上下文子代理执行；起草代理的自检、同一对话代理的复核或未审查标记都不能替代。** 超时、无法启动新子代理、上下文泄漏、审查包不完整、格式错误、`REVISE`，或缺少 `release_allowed: true` 都会阻断触发审查的解释性结论、时间窗口、报告和数值判断。改动结论、数值、时间、证据或置信度后，必须换另一名新的干净上下文代理重新审查。这个门检查证据支持、规则遵守、范围和不确定性处理，不宣称能证明外部世界中的占星结论必然为真。
-
-完整协议见 [references/审查与断后校验.md](references/审查与断后校验.md)。纯计算、提取、schema 校验和补充信息提问可豁免；一旦同一回复包含解释性结论，就必须进入审查门。
+---
 
 ## 注意事项
 
-- 出生时间精度会直接影响 Lagna、宫位和分盘；来源不稳时，应降低结论置信度。
-- 经度、纬度、当地时间和 IANA 时区属于计算输入，不能用模糊地点描述替代。
+- 出生时间精度直接影响 Lagna、宫位和分盘；若来源不确定，建议先走 `time_scan.py` 校准或降低宫位级结论置信度。
 - 本工具用于结构化占星研究与分析辅助，不应替代医疗、法律、投资或其他高风险专业建议。
 - 历史变更见 [CHANGELOG.md](CHANGELOG.md)。

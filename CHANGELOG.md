@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.5.2 — 经典 Jyotish 技法全量扩充 (2026-12-01)
+
+### 新增技法与参考规则
+
+- **行星特殊状态与敏感点（`references/术语框架.md` / `references/总盘.md`）**：新增 **Graha Yuddha（行星战 `< 1°` 胜负口径与缓和）**、**Gandanta / Abhukta Moola（水火星座与星宿交界度及防恐吓规则）**、**Pushkara Navamsha 滋养区**，以及 **64th Navamsha / 22nd Drekkana** 交叉风控边界。
+- **经典格局真伪与化解审计（`references/术语框架.md` / `references/总盘.md` / `references/事业.md`）**：补充 **Pancha Mahapurusha**（降级审查）、**Vipareeta Raja Yoga（Harsha / Sarala / Vimala 纯净条件）** 与 **Kemadruma Yoga（空月格经典 Bhanga 化解）**。
+- **Jaimini 进阶体系（`references/术语框架.md` / `references/总盘.md` / `references/事业.md` / `references/婚姻.md`）**：补入 **Rashi Drishti（星座相位）**、**Argala / Virodhargala（介入与制衡）**、**Arudha Lagna（AL 11/12 宫与 A10/A7 联动）** 以及 **Upapada Lagna（UL 第 2/7/12 宫）**。
+- **Kuja Dosha 经典豁免与 Dosha-Samya（`references/合盘.md` / `references/婚姻.md`）**：区分 BPHS 经文原意与民间扩口，明确木/金/盈月/水星同宫或相位解除、落座豁免与双人互抵（Dosha-Samya）核查。
+- **精细行运与择时过滤（`references/术语框架.md` / `references/事业.md` / `references/窗口与场域.md`）**：补入 **BAV 个人过运分与 Kakshya（`3°45'` 施主区间）**、**Sade Sati / Dhaiya 缓冲过滤**、**Tara Bala（九星表）与 Chandra Bala**，以及定居/置业迁移的 **D4（Chaturthamsha）** 参考。
+
 ## v1.5.1 — 经典技法校准与参考文档体系完善 (2026-12-01)
 
 ### 变更

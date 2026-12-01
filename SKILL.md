@@ -230,6 +230,8 @@ description: 吠陀命盘分析中文入口。用于完整命盘研判、命主�
 | `references/rectification.md` | 时间校准 | `time_scan.py` 分钟扫描、二分秒级换座、重大事件 Dasha 验证与 `<5` 件欠定降级 |
 | `references/synastry.md` | 双人合盘 | `synastry_calc.py` 中性平扫、4 类框架 6 维矩阵、Ashtakoota Parihara、Kuja Dosha & Dosha-Samya、合伙审计 |
 | `references/review-protocol.md` | 断后校验 | 两阶段干净上下文独立审查协议（Phase A 证据账本 / Phase B `PASS`/`REVISE`） |
+| `references/execution-guide.md` | 执行指南 | 开工三行预检、GUB 分支、8 条结构维度、数值四级、A/B/C 易错点、75 分钟时刻表、审查契约 v4 |
+| `references/review-prompt.md` | 送审模板 | 可直接复制的审查 prompt（6 固定字段 + L1–L5 逻辑判定 + 严格 JSON 输出） |
 
 不要一次性载入全部 reference。先判断问题重心，再只读最相关的一组。
 

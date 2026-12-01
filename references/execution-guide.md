@@ -143,20 +143,37 @@
 | **三级** | **方向性断言** | 端点**必须来自 `figures.json.transitions`**，贴原文；同号才写“全程” |
 | 四级 | 定性 | 禁止出现任何具体数值 |
 
-## 6 · 审查 Override v1（v4 起由 `review-prompt.md` 的契约替代，见该文件）
+## 6 · 审查契约 v4（单轮逻辑审查）
+
+> 完整送审 prompt 见 `references/review-prompt.md`。本节是契约本体。
 
 ```text
-1. 送审 1 次；第 2 轮唯一条件：存在未清 S1，或修订新增了事实断言。
-2. 阻断：仅 S1（结论方向/数值错误）、S2（自相矛盾/可执行性错误）。
-   S3/S4 → defect_backlog，随稿交付。
+1. 轮次：送审 1 次。第 2 轮唯一条件：存在未清 S1，或修订新增了事实断言。
+2. 阻断：仅 S1（结论方向/数值方向错误）、S2（自相矛盾/可执行性错误）。
+   S3/S4 → defect_backlog，随稿交付，不触发重审。
 3. 容差：时刻 ≤2s / 角度 ≤1′ / 日期 ≤1 天。容差内记 divergence.log 并关闭。
-4. 修订包三件套：patch(sha) + 全量重跑日志(晚于 sha) + 常量断言
+4. 退出小数点复算：数值与表格由 precompute_and_render.py 生成、经 delivery_check
+   numbers 跨文件核验。审查代理不重算数值，只审下面 5 类逻辑问题。
+5. 修订包三件套：patch(sha) + 全量重跑日志(晚于 sha) + 常量断言
    （燃烧阈 / 节点相位口径 / Dig Bala 口径）。
-5. 优先级：本机以本 Override 为准，与 review-protocol.md 的 fail-closed 条款
-   不一致处按本文件执行，交付附录注明「本报告按 Override v1 放行」。
+6. 放行标注：按本契约放行的交付物，附录注明「本报告按单轮逻辑审查契约 v4 放行」。
 ```
 
-送审 prompt 固定字段：`user_request / authoritative_facts / applicable_rules / allowed_context / candidate_answer / 判定规则`。判定规则内联上面 5 条。
+### 6.1 审查只审这 5 类逻辑问题
+
+| # | 问题 | 典型缺陷 | 级别 |
+|---|---|---|---|
+| L1 | 定性结论与 `figures.json` 严格口径布尔/分档方向不一致 | `sb_strict` < 1.00 却写「力量充足」；`pushkara=false` 却写「有托底」 | S1 |
+| L2 | 双宫主只讲一面（吉宫面），隐去凶宫面 | 土星兼 10 宫与 12 宫，只讲事业不讲消耗 | S2 |
+| L3 | 混淆静态格局与当前 Dasha 激活期 | 把「有 Raja Yoga」写成「现在正在走好运」 | S2 |
+| L4 | 零背景时从结构层偷渡专名/具体行业，或充斥不可反驳的巴纳姆句 | 「适合互联网行业」「有时会犹豫」 | S2 |
+| L5 | 零事件提问拿高先验社会事件凑命中率 | 用「18 岁升学、22 岁毕业」当命中证据 | S1 |
+
+**零事件模式的强制出口**：必须给出 1–2 个能区分不同时标/不同口径的**高区分度问题**
+（答案不同就指向不同盘面分支），不允许用高先验社会事件充数。
+
+送审 prompt 固定字段：`review_contract / user_request / authoritative_facts /
+applicable_rules / allowed_context / candidate_answer / 判定规则`，判定规则内联 L1–L5。
 
 ## 7 · 节拍
 

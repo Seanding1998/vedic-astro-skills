@@ -2,7 +2,7 @@
 
 name: vedic-chart-analysis-zh
 
-description: 吠陀命盘分析中文入口。用于完整命盘研判、命主盘 Rashi chart 与九分盘 Navamsha chart 联读、既往事件回看、出生时间稳定度判断、事业主题、婚姻主题、时间与场域联合分析，以及基于 Jagannatha Hora PDF、星盘截图或文本命盘数据的系统拆盘。当用户提到完整星盘、事业方向、婚姻问题、关系窗口、桃花时间、迁移地点、城市比较、时间窗口，或吠陀占星、Jyotish、Jaimini、Parashari 相关请求时触发。
+description: 吠陀命盘分析中文入口。用于完整命盘研判、命主盘 Rashi chart 与九分盘 Navamsha chart 联读、既往事件回看、出生时间校准、双人合盘、事业与副业自媒体、婚姻感情、财富置业、出行迁移、健康心理与孕产、学业考公与官非诉讼，以及基于计算器 JSON、Jagannatha Hora PDF、星盘截图或文本命盘数据的系统拆盘。当用户提到完整星盘、事业方向、副业创业、婚姻问题、桃花时间、财运买房、出行移民、健康失眠、备孕子女、考学官非、合盘配对，或吠陀占星、Jyotish、Jaimini、Parashari 相关请求时触发。
 
 ---
 
@@ -136,7 +136,7 @@ description: 吠陀命盘分析中文入口。用于完整命盘研判、命主�
 
 ## 独立智能体审查（断后校验）
 
-“层 3：事后校验”用于诊断推断链；本节用于**交付前**阻断无证据、越界或未降级的候选答案。两者不能互相替代。只要交付个人化解读、时间窗口、报告或精确数值，必须在发送前读取并执行 `references/审查与断后校验.md`。
+“层 3：事后校验”用于诊断推断链；本节用于**交付前**阻断无证据、越界或未降级的候选答案。两者不能互相替代。只要交付个人化解读、时间窗口、报告或精确数值，必须在发送前读取并执行 `references/review-protocol.md`。
 
 这不是恢复旧“盲审”体系：层 1 背景事实仍是合法输入。隔离的是起草代理的历史、隐藏推理、内部路由和自我评价，避免作者为自己的结论背书。
 
@@ -172,70 +172,57 @@ description: 吠陀命盘分析中文入口。用于完整命盘研判、命主�
 - A 级行星输出暂停点：每 2 颗 A 级行星输出后暂停等待确认
 - 分级结果在聊天框简报一次（如"A 级：水星、木星 / B 级：太阳、月亮、土星 / C 级：火金罗计"），不需要用户确认
 
-## 主动路由
+## 主动路由与三层调度管线
 
-**不要列 reference 菜单让用户自己选。根据用户问题，主动匹配最合适的 reference，并在开始分析前用自然语言告知用户你正在做什么。**
+**不要列 reference 菜单让用户自己选。** 按以下**三层管线**自动决定运行脚本与按需读取的英文文件名 reference，并在开始分析前用自然语言告知用户当前动作（严禁暴露内部文件名）：
 
-### 路由规则
+### 第一层：排盘、校准与合盘前置路由（Tooling Gate）
 
-```
-用户的问题 … → 你自动匹配 →
+- **用户只提供出生日期、时间、地点（无 JHora 导出）**：先读取 `references/calculator.md`，安装 `requirements-native-calculator.txt`，运行 `scripts/vedic_native_calculator.py --require-ashtakavarga` 与 `scripts/chart_sanity_check.py`（细查月/日级运势用 `scripts/dasha_query.py`）；未通过校验的 SAV/BAV 严禁用于结论。
+- **出生时间不准 / 怀疑误差 / 仅知大概时段**：读取 `references/rectification.md` + `references/core-framework.md`，运行 `scripts/time_scan.py`。告知用户：`"我先帮你扫描出生时间前后的盘面变化，再结合你的人生大事逐段核对。"`
+- **双人合盘 / 婚恋或合伙人契合度**：读取 `references/synastry.md` + `references/core-framework.md`，运行 `scripts/synastry_calc.py`。告知用户：`"我先给两张盘做中性平扫与双向叠盘，再按你们的关系框架深看。"`
 
-用户直接给出出生日期、当地时间、出生地点（按「省+县(区/县级市)+乡(镇/街道)」或经纬度+IANA时区），并要求“排盘”“直接计算”或没有 JHora 导出：
-  → 先加载 references/calculator.md，安装 requirements-native-calculator.txt，运行 scripts/vedic_native_calculator.py --require-ashtakavarga（再用 scripts/chart_sanity_check.py 复核，细查月/日级运势使用 scripts/dasha_query.py）
-  → 再按问题重心加载总盘、事业、婚姻、合盘、校准或窗口与场域 reference；不把未通过校验的 SAV/BAV 用于结论
+### 第二层：核心意图-专题路由矩阵（Intent-to-Domain Matrix）
 
-问题涉及"出生时间不准""校准时间""只知道大概几点""时辰不确定"：
-  → 加载 references/出生时间校准.md + references/术语框架.md，使用 scripts/time_scan.py 扫描候选区间
-  → 告知用户："我先帮你扫描出生时间前后的盘面变化，再结合你的人生大事逐段核对。"
+所有单专题均须同步搭配 `references/core-framework.md`；**禁止一次性读取无关领域**：
 
-问题涉及"合盘""配对""两个人看关系""结婚/合伙契合度"：
-  → 加载 references/合盘.md + references/术语框架.md，使用 scripts/synastry_calc.py 生成双向叠盘
-  → 告知用户："我先给两张盘做中性平扫与双向叠盘，再按你们的关系框架深看。"
+| 用户提问重心 | 必读主 Reference | 典型触发词与覆盖场景 | 对用户开场口径 |
+| --- | --- | --- | --- |
+| **全盘总览 / 多维人生（≥2 个主题且尚无总盘）** | `references/natal-overview.md` | 整张盘、全面分析、人生总览、事业感情都看 | `"我先完整看一遍你的全盘结构，再为你逐层拆开说。"` |
+| **事业 / 创业 / 副业 / 商业合伙** | `references/career.md` | 工作、跳槽、体制 vs 创业、D10、自由职业、自媒体流量、合伙人 | `"我重点看你的事业结构、赚钱模式与推进节奏。"` |
+| **婚姻 / 恋爱 / 伴侣与姻亲** | `references/marriage.md` | 感情、恋爱 vs 相亲、婚期、UL/DK、婆媳/伴侣原生家庭 | `"我重点看你的感情模式、伴侣结构与关系窗口。"` |
+| **财富 / 投资 / 债务 / 买房置业** | `references/wealth-property.md` | 财运、Indu Lagna、攒钱 vs 现金流、投机杠杆、按揭买房 D4、买车 D16 | `"我先从财富底盘、现金流结构和资产配置几个维度帮你拆解。"` |
+| **出行 / 迁移 / 出国 / 交通安全** | `references/travel-relocation.md` | 去哪个城市、搬家、出国定居、留学外派、时间×地点、自驾出行安全 | `"我结合时间窗口与地域场域两个维度帮你比对权衡。"` |
+| **健康 / 心理失眠 / 备孕子女** | `references/health-progeny.md` | 体质弱区、手术体检期、焦虑失眠内耗、备孕生育 D7、二胎节奏 | `"我从体质承压节律与保护窗口帮你做结构化梳理（先声明不替代医疗诊断）。"` |
+| **学业考试 / 父母原生家庭 / 官非 / 灵修** | `references/life-domains.md` | 高考考研公考 D24、转专业、父母家庭 D12、诉讼纠纷 A6、冥想灵修 D20 | `"我直接切入你关心的这个专项结构与对应窗口来看。"` |
+| **打包独立 HTML 报告** | `scripts/build_report_html.py` | 已有分节 markdown 目录生成单文件 HTML | 直接运行脚本交付 |
 
-问题涉及"整张盘""全面分析""命盘研判""人生总览""我是什么样的人"：
-  → 加载 references/总盘.md + references/术语框架.md
-  → 告知用户："我先完整看一遍你的全盘结构，然后拆开说。"
+### 第三层：交付前独立审查闸门（Release Gate）
 
-问题涉及"事业""工作""跳槽""赚钱""创业""行业方向"：
-  → 加载 references/事业.md + references/术语框架.md
-  → 告知用户："我重点看事业线。如果你需要，之后可以再补全盘。"
-
-问题涉及"感情""婚姻""恋爱""桃花""伴侣""关系"：
-  → 加载 references/婚姻.md + references/术语框架.md
-  → 告知用户："我重点看感情和关系。如果你需要，之后可以再补全盘。"
-
-问题涉及"去哪个城市""什么时候搬家""迁移""异地发展""地点比较"：
-  → 加载 references/窗口与场域.md + references/术语框架.md
-  → 告知用户："我结合时间和地点两个维度来看。如果你还没有完整命盘分析，建议先做一遍基础拆盘。"
-
-问题涉及两个以上方向（如"事业和感情都看看"）：
-  → 先加载 references/总盘.md，总盘跑完再按优先级加载事业或婚姻。
-
-已经有 markdown 报告目录，想包装成单文件 HTML：
-  → 使用 scripts/build_report_html.py
-```
+- 只要输出个人化结论、精确数值、时间窗口或报告，交付前必须执行 `references/review-protocol.md`（独立干净上下文两阶段审查）。
 
 ### 路由禁止行为
 
-- ❌ 不主动加载不相关的 reference（如用户问事业，不加载婚姻.md）
-- ❌ 不说"我先读取总盘 reference"这类内部路由话——对用户只说"我先整体看一下你的盘"
-- ❌ 不列出一串 reference 文件让用户自己选
+- ❌ 不主动加载不相关的 reference（如单问事业时不加载 `marriage.md` 或 `health-progeny.md`）
+- ❌ 不向用户转播 `"我先读取 career.md"` 这类内部文件名或路由动作
+- ❌ 不列出一串 reference 文件让用户自己挑
 
 ## 导航速查（供 AI 内部判断路由时参考）
 
-| 用户问什么 | 加载哪个 reference | 覆盖范围 |
+| 文件名（ASCII） | 职责定位 | 覆盖要点 |
 | --- | --- | --- |
-| 完整命盘、总览 | `references/总盘.md` | 基础盘面、验证闸门、行星拆盘、D9 复核、宫位主轴、人生主线上/下、落地提醒 |
-| 事业 | `references/事业.md` | 事业主线、赚钱方式、工作形态、时间窗口、风险与提醒 |
-| 婚姻/感情 | `references/婚姻.md` | 关系模式、伴侣结构、时间窗口、风险与提醒 |
-| 时间+地点 | `references/窗口与场域.md` | 地点差异、迁移判断、时间窗口缩小、场域联合分析 |
-| 术语/框架 | `references/术语框架.md` | 八镜框架、校验规则、冲突裁定、术语定义 |
-| 出生信息直算、直接排盘 | `references/calculator.md` | 省县乡/经纬度一键排盘、D1–D60、5级 Vimshottari、Shadbala、SAV/BAV、南北印 SVG、规则下沉与可校验 JSON |
-| 出生时间校准 | `references/出生时间校准.md` | `time_scan.py` 分钟级扫描、二分秒级换座、重大事件 Dasha 核对 |
-| 双人合盘 | `references/合盘.md` | `synastry_calc.py` 中性平扫、双向叠盘、Ashtakoota 与四类关系六维矩阵 |
-| 交付前的个人化结论、数值结论或报告 | `references/审查与断后校验.md` | 两阶段、干净上下文审查代理的 fail-closed PASS/REVISE 协议 |
-| 包装 HTML | `scripts/build_report_html.py` | MD sections → 单文件自包含 HTML |
+| `references/core-framework.md` | 共享底座 | 八镜框架、C/B/A 规则、逆行/NBRY/行星战/Gandanta/Pushkara/VRY/Kemadruma、Badhaka/Double Transit/Kakshya/Tara Bala、Jaimini Rashi Drishti & Argala、分盘边界 |
+| `references/natal-overview.md` | 完整总盘 | 基础盘面、C1–C11、验证闸门、A/B/C 分层拆盘、互溶与格局、D9 五维度、AL 对照、AK/Karakamsha |
+| `references/career.md` | 事业专题 | 事业主轴、10L in D9、D10 打工 vs 创业与 9 宫护盘、自由职业与自媒体副业、商业合伙 |
+| `references/marriage.md` | 婚姻专题 | 恋爱婚 vs 安排婚、7L 落宫、UL 2/7/8 宫续航、姻亲 8 宫线索、D9 复核、领证双过运 |
+| `references/wealth-property.md` | 财富与置业 | 2/11/5/9 结构、Indu Lagna、命名财富格、6/8/12 财与投机风控、D2、D4 买房与 A6 按揭、D16 |
+| `references/travel-relocation.md` | 窗口与场域 | 3/9/12/4 距离区分与海外定居收敛铁律、留学/外派/异国婚、迁移盘重排、D4/D16 出行安全与 Kakshya/Tara Bala |
+| `references/health-progeny.md` | 健康心理孕产 | 6/8/12 病程、焦虑失眠耗竭、D30/64th D9/22nd D3 非诊断边界、5H/9H/木星、D7、Beeja/Kshetra Sphuta、晚育与辅助区分 |
+| `references/life-domains.md` | 高频生活专题 | 学业考公 D24、父母与婆媳 D12/8H、竞争官非诉讼 A6、灵性静修与导师 D20 |
+| `references/calculator.md` | 原生计算器 | 省县乡/经纬度一键排盘、D1–D60、5 级 Vimshottari、Indu Lagna、Arudha Padas、Sphutas、SVG |
+| `references/rectification.md` | 时间校准 | `time_scan.py` 分钟扫描、二分秒级换座、重大事件 Dasha 验证与 `<5` 件欠定降级 |
+| `references/synastry.md` | 双人合盘 | `synastry_calc.py` 中性平扫、4 类框架 6 维矩阵、Ashtakoota Parihara、Kuja Dosha & Dosha-Samya、合伙审计 |
+| `references/review-protocol.md` | 断后校验 | 两阶段干净上下文独立审查协议（Phase A 证据账本 / Phase B `PASS`/`REVISE`） |
 
 不要一次性载入全部 reference。先判断问题重心，再只读最相关的一组。
 
@@ -284,7 +271,7 @@ python "scripts/dasha_query.py" structured_data_native.json --year YYYY --level 
 
 **SAV/BAV 矩阵是必须尝试的项目，不是可选加分项**：
 
-- 只要原始资料中有任何 SAV/BAV 数字（PDF 截图、JHora 导出表格、用户手动输入），就必须提取并完成 SAV 总和=337、BAV 行常量、BAV 列→SAV 三项校验（详见 `术语框架.md`）
+- 只要原始资料中有任何 SAV/BAV 数字（PDF 截图、JHora 导出表格、用户手动输入），就必须提取并完成 SAV 总和=337、BAV 行常量、BAV 列→SAV 三项校验（详见 `core-framework.md`）
 - 如果脚本对图式表格解析失败，优先手动列出 12 宫 SAV 值，再做算术校验
 - 只有经尝试后确实无法提取（OCR 乱码、截图模糊不可辨认），才标记为"跳过"并写明具体原因（"截图分辨率不足"而非笼统的"图式表格未能自动化解析"）
 - 跳过 SAV/BAV 意味着"资源水位"和"落点环境"两个八镜镜面降级为 Shadbala 和 Vimsopaka 替代，宫位级精细判断置信度降为 🟠 中
@@ -372,7 +359,7 @@ python "scripts/dasha_query.py" structured_data_native.json --year YYYY --level 
 
 ### 6. 报告型请求强制交付完整产物
 
-如果请求规模已经达到完整报告或大型专题，遵循两阶段纪律（详见 `总盘.md` 验证闸门）：
+如果请求规模已经达到完整报告或大型专题，遵循两阶段纪律（详见 `natal-overview.md` 验证闸门）：
 
 **第一阶段（验证闭环）**：
 
@@ -440,7 +427,7 @@ python "scripts/dasha_query.py" structured_data_native.json --year YYYY --level 
 
 ### 2. 报告型请求默认交付整套产物（两阶段）
 
-只要问题已经达到完整报告或大型专题的规模，默认交付物应当按两阶段组织（详见 `总盘.md` 验证闸门）：
+只要问题已经达到完整报告或大型专题的规模，默认交付物应当按两阶段组织（详见 `natal-overview.md` 验证闸门）：
 
 **第一阶段交付（验证闭环）**：
 
@@ -593,7 +580,7 @@ python "scripts/build_report_html.py" <report-folder>
 
 脚本输出单个自包含 HTML，不负责 PDF。
 
-完整研判分两阶段出，验证闸门见 `总盘.md`。第一阶段闭合后才允许生成第二阶段和 `report.html`。
+完整研判分两阶段出，验证闸门见 `natal-overview.md`。第一阶段闭合后才允许生成第二阶段和 `report.html`。
 
 ```text
 # === 第一阶段：验证闭环 ===

@@ -8,15 +8,15 @@
 
 ---
 
-## 核心能力（v1.5.0）
+## 核心能力（v1.6.0）
 
 | 能力 | 状态 | 实现与校验方式 |
 | --- | --- | --- |
 | **一键排盘（`省县乡` / 经纬度）** | 已支持 | `location_resolver.py` 严格校验 `省 + 县（区/县级市）+ 乡（镇/街道）` 或经纬度直传；中国大陆默认 `Asia/Shanghai` 正确处理 1986–1991 历史夏令时 |
-| **全盘与分盘计算（D1–D60）** | 已支持 | `vedic_native_calculator.py` 基于 `dashaflow`（Swiss Ephemeris）+ `tzdata` 跨平台运行，产出 D1 及 14 张分盘（D9/D10/D4/D5 等） |
+| **全盘与分盘计算（D1–D60）** | 已支持 | `vedic_native_calculator.py` 基于 `dashaflow`（Swiss Ephemeris）+ `tzdata` 跨平台运行，产出 D1 及 14 张分盘（D2/D4/D7/D9/D10/D12/D16/D20/D24/D30 等） |
 | **图形盘面绘制** | 已支持 | 原生生成南印度式 D1 SVG，可选北印度式菱形 D1 SVG 与南印度式 D9 SVG |
 | **完整 5 级 Vimshottari & 按需切片** | 已支持 | JSON 保存完整 9 MD / 81 AD / 729 PD `dasha_tree`（出生首运按标准虚始对齐），配合 `dasha_query.py` 按年份或主运按需查询 |
-| **Shadbala / Jaimini / ±4m 稳定度** | 已支持 | 输出六重力量、Ishta/Kashta Phala、7K/8K Chara Karaka、AL/UL/Karakamsha 与出生时间 ±4 分钟稳定性判定 |
+| **Shadbala / Jaimini / 特殊计算点** | 已支持 | 输出六重力量、7K/8K Chara Karaka、全套 `AL`/`UL`/`A3`/`A4`/`A6`/`A7`/`A9`/`A10`/`A11`、`Karakamsha`、**`Indu Lagna`**、**`Beeja / Kshetra Sphuta`** 与 ±4 分钟稳定度审计 |
 | **规则下沉自检** | 已支持 | 脚本直接产出 P1.2 月相盈亏自然吉凶（`lunar_phase`）、BPHS 3.11 水星同宫转凶（`mercury_nature`）与 4 条 Lagna 反差信号（`lagna_contrast`） |
 | **SAV/BAV 算术校验门** | 已支持 | `chart_sanity_check.py` 执行 `R1–R10` 校验（SAV=337、7 星 BAV 行常量、BAV→SAV 列和、Rahu/Ketu 对冲、Dasha 序列等） |
 | **出生时间校准（`time_scan`）** | 已支持 | `time_scan.py` 分钟级扫描候选时间窗，二分法秒级定位 D1/D9/D10 换座时刻 |
@@ -124,17 +124,20 @@ python scripts/build_report_html.py <report-folder>
 ├── CHANGELOG.md
 ├── requirements-native-calculator.txt
 ├── references/
+│   ├── core-framework.md                 # 八镜、经典规则与高级行运/分盘口径底座
+│   ├── natal-overview.md                 # 完整总盘 8 步研判与验证闸门
+│   ├── career.md                         # 事业主线、D10、副业自媒体与商业合伙
+│   ├── marriage.md                       # 恋爱 vs 安排婚、7L/UL、姻亲边界与领证窗口
+│   ├── wealth-property.md                # 财富格局、Indu Lagna、债务与 D4 置业按揭
+│   ├── travel-relocation.md              # 迁移定居收敛、留学外派、D4/D16 出行安全
+│   ├── health-progeny.md                 # 健康体质、心理失眠、D30 与备孕 D7/Sphutas
+│   ├── life-domains.md                   # 学业考公 D24、父母婆媳 D12、诉讼 A6、灵修 D20
 │   ├── calculator.md                     # 原生计算器契约与约束
-│   ├── 审查与断后校验.md                  # 两阶段独立审查协议
-│   ├── 总盘.md
-│   ├── 事业.md
-│   ├── 婚姻.md
-│   ├── 出生时间校准.md                    # time_scan 校准流程
-│   ├── 合盘.md                           # synastry 双人合盘流程
-│   ├── 窗口与场域.md
-│   └── 术语框架.md
+│   ├── rectification.md                  # time_scan 出生时间校准流程
+│   ├── synastry.md                       # synastry 双人合盘与合伙评估流程
+│   └── review-protocol.md                # 两阶段干净上下文独立审查协议
 ├── scripts/
-│   ├── vedic_native_calculator.py        # 原生全盘计算 + SVG + 规则下沉
+│   ├── vedic_native_calculator.py        # 原生全盘计算 + SVG + 规则/点位下沉
 │   ├── location_resolver.py              # 省县乡 / 经纬度与时区解析
 │   ├── dasha_query.py                    # 5 级 Vimshottari 按需切片查询
 │   ├── time_scan.py                      # 出生时间校准与二分法秒级换座
@@ -143,7 +146,7 @@ python scripts/build_report_html.py <report-folder>
 │   ├── jhora_markdown_bridge.py          # JHora 导出解析桥接
 │   └── build_report_html.py              # 报告 HTML 打包
 └── tests/
-    └── test_native_calculator.py         # 全量回归测试（9 项）
+    └── test_native_calculator.py         # 全量回归测试（10 项）
 ```
 
 ---
@@ -152,9 +155,9 @@ python scripts/build_report_html.py <report-folder>
 
 本 Skill 按标准文件型 Skill Contract 编排，并强制执行质量门控：
 
-1. **按需路由**：`SKILL.md` 根据用户意图只读取必要 `references/*.md`，避免无关规则污染上下文。
+1. **三层主动路由**：`SKILL.md` 按算盘前置门、意图-专题路由矩阵与交付前审查门按需读取纯 ASCII 英文 `references/*.md`，避免无关规则污染上下文。
 2. **先验盘、后研判**：任何数值与窗口判断均须来自已校验的 `chart_sanity_check.py` / `dasha_query.py` 输出；验证闭环未通过时降级输出，不强行拆盘。
-3. **两阶段独立审查**：交付个人化解读、时间窗口、报告或精确数值前，必须由新启动、不继承对话历史的干净上下文子代理先建立独立证据账本（Phase A），再对照候选答案输出 `PASS` / `REVISE`（Phase B）。详见 [references/审查与断后校验.md](references/审查与断后校验.md)。
+3. **两阶段独立审查**：交付个人化解读、时间窗口、报告或精确数值前，必须由新启动、不继承对话历史的干净上下文子代理先建立独立证据账本（Phase A），再对照候选答案输出 `PASS` / `REVISE`（Phase B）。详见 [references/review-protocol.md](references/review-protocol.md)。
 
 ---
 

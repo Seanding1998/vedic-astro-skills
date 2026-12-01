@@ -525,3 +525,16 @@ Ashtakavarga 是 Parashari 体系中最核心的量化工具。它不是某个 s
    - 从出生月亮星宿起顺数至当天（或重要节点）目标星宿（首尾均含，共 `1–27`），除以 9 取余（整除为 `9`）：
      `1 Janma(混) / 2 Sampat(财·吉) / 3 Vipat(阻·避启) / 4 Kshema(安·吉) / 5 Pratyak(碍·避启) / 6 Sadhana(成·吉) / 7 Vadha(耗·避启) / 8 Mitra(友·吉) / 9 Parama Mitra(极友·吉)`。
    - **适用边界**：第 1 轮（第 1–9 宿）感应力强，第 2/3 轮明显减弱；**上弦月偏重 Chandra Bala（当日月亮从出生月亮数第 1/3/6/7/10/11 宫顺、避 4/8/12），下弦月偏重 Tara Bala**。仅用于同一吉利大运窗口内挑选签约/启动/出行日期，绝不覆盖原局与 Dasha。
+
+## 特殊上升与专题分盘速查口径（Indu Lagna / Vargas 边界）
+
+1. **Indu Lagna（财富特异上升点 / Dhana-Lagna）**：
+   - 使用太阳 30、月亮 16、火星 6、水星 8、木星 10、金星 12、土星 1 的 Kala 分值，取 `（命宫 9 主 Kala + 月亮 9 主 Kala）mod 12`（整除为 12）从月亮顺数；原生脚本已在 `special_points.indu_lagna` 自动算好，实战用法详见 `wealth-property.md`。
+2. **关键专题分盘（Varga）定位边界（D1 永远为主，Varga 只是放大镜）**：
+   - **D4（Chaturthamsha）**：居住地根基、不动产、按揭贷款（`A6`）与迁移安稳度（详见 `wealth-property.md` / `travel-relocation.md`）；
+   - **D7（Saptamsha）**：奇星座本宫顺起、偶星座第 7 宫顺起；专看子女缘、多胎顺序与生育窗口（详见 `health-progeny.md`）；
+   - **D12（Dwadashamsha）**：父母、原生家族代际模式与祖荫继承（详见 `life-domains.md`，禁断父母寿元）；
+   - **D16（Shodashamsha）**：车辆、生活舒适度与出行耗损（详见 `travel-relocation.md` / `wealth-property.md`）；
+   - **D20（Vimshamsha）**：精神追求、导师缘与冥想静修倾向；
+   - **D24（Chaturvimshamsha）**：学历、专业方向（9 宫本科 / 2 宫硕博）与考试力（详见 `life-domains.md`）；
+   - **D30（Trimshamsha）**：非均等五分盘（奇座火 5°/土 5°/木 8°/水 7°/金 5°，偶座逆序），**无 Vipareeta Raja Yoga**，专查身心脆弱点与健康防护窗口，严禁替代临床医学诊断（详见 `health-progeny.md`）。

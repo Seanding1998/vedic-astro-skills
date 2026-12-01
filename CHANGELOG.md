@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.6.0 — 英文 Reference 架构重构、三层调度与六大生活专题深度扩充 (2026-12-01)
+
+### 架构重构
+
+- **全英文跨平台文件名规范**：将 `references/` 下全部中文文件重命名为纯 ASCII 英文短名（`core-framework.md`、`natal-overview.md`、`career.md`、`marriage.md`、`travel-relocation.md`、`rectification.md`、`synastry.md`、`review-protocol.md`、`calculator.md`），并同步重构全部交叉引用链接。
+- **三层确定性路由管线（`SKILL.md`）**：梳理为「Tooling Gate（排盘/校准/合盘前置）→ Intent-to-Domain Matrix（意图-专题矩阵）→ Release Gate（交付前独立审查）」，保证按需加载、跨场景不漏不乱。
+
+### 计算器规则与特殊点位下沉（`scripts/vedic_native_calculator.py`）
+
+- 新增 **`calc_indu_lagna()`**：按《Uttara Kalamrita》Kala 值（日 30/月 16/火 6/水 8/木 10/金 12/土 1）自动计算 `Indu Lagna` 落座、宫位、守宫星与 2/11 宫占位。
+- 新增 **`calc_sphutas()`**：自动计算 `Beeja Sphuta`（太阳+金星+木星）与 `Kshetra Sphuta`（火星+月亮+木星），输出经度、阴阳极性、D9 落座与星宿。
+- 置顶透出关键 **Arudha Padas（`A3 / A4 / A6 / A7 / A9 / A10 / A11`）** 与完整 `arudha_summary` 至 JSON 与 Markdown 摘要。
+- 在 `tests/test_native_calculator.py` 新增回归测试覆盖 Indu Lagna、Sphutas 与 Arudha 置顶字段（总计 10 项测试全部通过）。
+
+### 新增与扩充实战技法
+
+- **新增 `references/wealth-property.md`**：涵盖 2/11/5/9 财富底盘、`Indu Lagna`、`Lakshmi / Vasumati / Saraswati / Chandra-Mangala` 财富格、6/8/12 财务双面审计与投机风控、`D2 Hora`、以及 `D4 Chaturthamsha` 房产置业与 `A6` 按揭评估。
+- **新增 `references/health-progeny.md`**：涵盖 `1H/日/月` 与 `6/8/12` 病程结构、心理耗竭与失眠组合（`Shani-Moon` / `Rahu-Moon` / `Budha-Rahu` / `12H` / `Sade Sati`）、`D30 / 64th D9 / 22nd D3` 非诊断红线，以及 `5H/9H/木星 + D7 Saptamsha + Beeja/Kshetra Sphuta` 备孕子女缘（区分晚育/辅助调理与否定）。
+- **新增 `references/life-domains.md`**：涵盖学业与考公考研（`2/4/5/9H + D24` 本硕连续与 `4-5-6-9-10-11` 上岸链）、父母代际与婆媳姻亲（`D12` 与 `8H = 7 宫之 2 宫`）、官非诉讼（`6H + A6 + 10/11 vs 7/8/12`）及灵修静修（`D20` 与 `Karakamsha`）。
+- **深化 `career.md` / `marriage.md` / `travel-relocation.md` / `synastry.md`**：补入 D10 打工 vs 创业与 9 宫保岗、10L 在 D9 行业映射、自由职业/自媒体副业（`3H+5H+11H+水/罗`）、恋爱 vs 安排婚（`5L-7L vs 4/9H`）、UL 第 2/7/8 宫续航、海外定居收敛铁律（防见 Rahu 乱断移民）与 `D16` 出行安全、商业合伙人 `A7/6H` 评估。
+
 ## v1.5.2 — 经典 Jyotish 技法全量扩充 (2026-12-01)
 
 ### 新增技法与参考规则

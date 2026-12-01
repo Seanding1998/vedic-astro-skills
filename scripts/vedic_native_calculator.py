@@ -361,6 +361,85 @@ def calc_chara_karakas(planets: dict[str, dict[str, Any]], jaimini_raw: dict[str
     }
 
 
+INDU_KALAS: dict[str, int] = {
+    "Sun": 30, "Moon": 16, "Mars": 6, "Mercury": 8, "Jupiter": 10, "Venus": 12, "Saturn": 1,
+}
+
+
+def _navamsha_sign_idx(longitude: float) -> int:
+    """Return 0-based D9 sign index for any sidereal longitude (0..360)."""
+    pada_size = 30.0 / 9.0
+    return int((longitude % 360.0) / pada_size) % 12
+
+
+def _build_sphuta_point(longitude: float, *, favorable_polarity: str) -> dict[str, Any]:
+    lon = float(longitude) % 360.0
+    sign_idx = int(lon // 30.0) % 12
+    d9_idx = _navamsha_sign_idx(lon)
+    # Index 0 is Aries (1st sign -> odd), index 1 is Taurus (2nd sign -> even)
+    sign_pol = "odd" if sign_idx % 2 == 0 else "even"
+    d9_pol = "odd" if d9_idx % 2 == 0 else "even"
+    return {
+        "longitude": round(lon, 4),
+        "sign": SIGNS[sign_idx],
+        "sign_idx": sign_idx,
+        "deg_str": degree_label(lon % 30.0),
+        "sign_polarity": sign_pol,
+        "navamsha_sign": SIGNS[d9_idx],
+        "navamsha_polarity": d9_pol,
+        "nakshatra": nakshatra_for(lon),
+        "supportive": (sign_pol == favorable_polarity and d9_pol == favorable_polarity),
+        "partial_supportive": (sign_pol == favorable_polarity or d9_pol == favorable_polarity),
+    }
+
+
+def calc_indu_lagna(lagna_sign_idx: int, planets: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Compute Indu Lagna (Dhana Lagna) using classical Uttara Kalamrita / Phaladeepika Kalas."""
+    moon = planets["Moon"]
+    moon_idx = int(moon["sign_idx"])
+    lagna_9_lord = SIGN_LORDS[SIGNS[(lagna_sign_idx + 8) % 12]]
+    moon_9_lord = SIGN_LORDS[SIGNS[(moon_idx + 8) % 12]]
+    total_kalas = INDU_KALAS[lagna_9_lord] + INDU_KALAS[moon_9_lord]
+    remainder = (total_kalas % 12) or 12
+    indu_idx = (moon_idx + remainder - 1) % 12
+
+    def _planets_in(target_sign_idx: int) -> list[str]:
+        return [p for p in PLANET_ORDER if int(planets[p]["sign_idx"]) == target_sign_idx]
+
+    return {
+        "sign": SIGNS[indu_idx],
+        "sign_idx": indu_idx,
+        "lord": SIGN_LORDS[SIGNS[indu_idx]],
+        "house": house_from_lagna(indu_idx, lagna_sign_idx),
+        "deg_str": moon.get("deg_str", degree_label(float(moon["degree"]))),
+        "lagna_9th_lord": lagna_9_lord,
+        "moon_9th_lord": moon_9_lord,
+        "kalas_total": total_kalas,
+        "remainder": remainder,
+        "planets_in_indu": _planets_in(indu_idx),
+        "planets_2nd_from_indu": _planets_in((indu_idx + 1) % 12),
+        "planets_11th_from_indu": _planets_in((indu_idx + 10) % 12),
+    }
+
+
+def calc_sphutas(planets: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Compute classical Beeja Sphuta (male) and Kshetra Sphuta (female) fertility longitudes."""
+    beeja_lon = (
+        float(planets["Sun"]["longitude"])
+        + float(planets["Venus"]["longitude"])
+        + float(planets["Jupiter"]["longitude"])
+    ) % 360.0
+    kshetra_lon = (
+        float(planets["Mars"]["longitude"])
+        + float(planets["Moon"]["longitude"])
+        + float(planets["Jupiter"]["longitude"])
+    ) % 360.0
+    return {
+        "beeja_sphuta": _build_sphuta_point(beeja_lon, favorable_polarity="odd"),
+        "kshetra_sphuta": _build_sphuta_point(kshetra_lon, favorable_polarity="even"),
+    }
+
+
 def calc_graha_drishti(planets: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
     offsets = {
         "Sun": [7], "Moon": [7], "Mars": [4, 7, 8], "Mercury": [7],
@@ -550,7 +629,27 @@ def calculate_chart(birth: BirthInput, *, require_ashtakavarga: bool = False) ->
             "second_from_ul": ul_raw.get("second_from_ul"),
         }
     special_points["arudha_padas"] = arudha_raw
+    arudha_summary: dict[str, dict[str, Any]] = {}
+    for bhava_num in range(1, 13):
+        entry = arudha_raw.get(bhava_num) or arudha_raw.get(str(bhava_num)) or {}
+        if entry.get("sign") and entry["sign"] in SIGNS:
+            idx = SIGNS.index(entry["sign"])
+            code = "AL" if bhava_num == 1 else ("UL" if bhava_num == 12 else f"A{bhava_num}")
+            info = {
+                "sign": entry["sign"],
+                "sign_idx": idx,
+                "house": house_from_lagna(idx, lagna_idx),
+                "lord": SIGN_LORDS[entry["sign"]],
+                "name": entry.get("name", code),
+                "planets_in": [p for p in PLANET_ORDER if int(planets[p]["sign_idx"]) == idx],
+            }
+            arudha_summary[code] = info
+            if code in ("A3", "A4", "A6", "A7", "A9", "A10", "A11"):
+                special_points[code] = info
+    special_points["arudha_summary"] = arudha_summary
     special_points["karakamsha"] = raw.get("karakamsha")
+    special_points["indu_lagna"] = calc_indu_lagna(lagna_idx, planets)
+    special_points.update(calc_sphutas(planets))
 
     # Dasha (chart_sanity_check R9 compatible + full 729 PD tree)
     local_naive = datetime.datetime(birth.year, birth.month, birth.day, birth.hour, birth.minute, birth.second)
@@ -908,9 +1007,26 @@ def format_markdown(chart: dict[str, Any]) -> str:
         lines.append(f"- **{role}**: {p} ({deg:.2f}°)")
     sp = chart["special_points"]
     if "AL" in sp:
-        lines.append(f"- **AL**: {sp['AL']['sign']} (第 {sp['AL']['house']} 宫)")
+        lines.append(f"- **AL (Arudha Lagna)**: {sp['AL']['sign']} (第 {sp['AL']['house']} 宫)")
     if "UL" in sp:
-        lines.append(f"- **UL**: {sp['UL']['sign']} (第 {sp['UL']['house']} 宫)")
+        lines.append(f"- **UL (Upapada Lagna)**: {sp['UL']['sign']} (第 {sp['UL']['house']} 宫, 第2宫={sp['UL'].get('second_from_ul', '')})")
+    promoted_codes = [c for c in ("A3", "A4", "A6", "A7", "A9", "A10", "A11") if c in sp]
+    if promoted_codes:
+        pada_parts = [f"{c}={sp[c]['sign']}(第{sp[c]['house']}宫)" for c in promoted_codes]
+        lines.append(f"- **关键 Arudha Padas**: {', '.join(pada_parts)}")
+    if "indu_lagna" in sp:
+        indu = sp["indu_lagna"]
+        lines.append(
+            f"- **Indu Lagna (财富上升)**: {indu['sign']} (第 {indu['house']} 宫, 宫主 {indu['lord']}, Kala={indu['kalas_total']} mod 12={indu['remainder']})"
+        )
+    if "beeja_sphuta" in sp and "kshetra_sphuta" in sp:
+        bs, ks = sp["beeja_sphuta"], sp["kshetra_sphuta"]
+        lines.append(
+            f"- **Beeja Sphuta (男方生育点)**: {bs['sign']} {bs['deg_str']} ({bs['sign_polarity']}, D9={bs['navamsha_sign']} {bs['navamsha_polarity']}, 宿={bs['nakshatra']['name']})"
+        )
+        lines.append(
+            f"- **Kshetra Sphuta (女方生育点)**: {ks['sign']} {ks['deg_str']} ({ks['sign_polarity']}, D9={ks['navamsha_sign']} {ks['navamsha_polarity']}, 宿={ks['nakshatra']['name']})"
+        )
     lines.append("")
 
     lines.append("## 校验结果")

@@ -36,6 +36,8 @@ from vedic_fixes import (  # noqa: E402
     shadbala_variants,
 )
 from vedic_native_calculator import (  # noqa: E402
+    PLANET_ORDER,
+    SIGNS,
     BirthInput,
     _navamsha_sign_idx,
     build_dasha_tree,
@@ -404,7 +406,7 @@ class PipelineTests(unittest.TestCase):
         # 对象：按 SKILL.md 模板填，缺省项回落到 figures / 稳定度
         block = _closure_block(
             {"closure_block": {"gate": "通过", "diagnosis": "主要是信息不足"}},
-            chart, figs, "complete", [2020],
+            chart, figs, "pending_verification", [2020],
         )
         self.assertIn(CLOSURE_MARK, block)
         self.assertIn("闸门状态：通过", block)
@@ -634,6 +636,74 @@ class PipelineTests(unittest.TestCase):
                         "--figures", str(figures_path), "--meta", str(meta_path))
         self.assertEqual(bad.returncode, 1, bad.stdout)
         self.assertIn("1876", bad.stdout)
+
+    def test_closure_block_omits_interaction_lines_when_complete(self) -> None:
+        sys.path.insert(0, str(SCRIPTS))
+        from precompute_and_render import _closure_block
+
+        chart = {"sensitivity": {"verdict": "robust"}}
+        figs = {"checks": {"_summary": {"passed": 11, "total": 11, "grade": "🔴极高"}},
+                "meta": {"model_id": "m", "input_fingerprint": "sha256:x"}}
+        stage1 = _closure_block({"closure_block": {"gate": "未通过"}}, chart, figs,
+                                "pending_verification", [])
+        self.assertIn("请确认以上验证结果。", stage1)
+        self.assertIn('回复"继续"', stage1)
+
+        final = _closure_block({"closure_block": {"gate": "通过"}}, chart, figs, "complete", [])
+        self.assertIn("=== 验证闭环完成 ===", final)
+        self.assertNotIn('回复"继续"', final)
+
+    def test_placement_table_marks_nodes_as_retrograde(self) -> None:
+        sys.path.insert(0, str(SCRIPTS))
+        from precompute_and_render import placement_table
+
+        chart = {
+            "lagna": {"sign": "Leo", "sign_idx": 4, "deg_str": "23deg56'",
+                      "nakshatra": {"name": "Purva Phalguni", "pada": 4}, "d9_sign": "Scorpio"},
+            "planets": {
+                name: {"sign": "Leo", "house": 1, "deg_str": "10deg00'", "nakshatra": "Magha",
+                       "pada": 1, "dignity": "neutral", "d9_sign": "Aries",
+                       "retrograde": name in ("Rahu", "Ketu"), "is_combust": False}
+                for name in PLANET_ORDER
+            },
+        }
+        text = "\n".join(placement_table(chart))
+        rahu = [line for line in text.splitlines() if line.startswith("| Rahu")][0]
+        self.assertTrue(rahu.rstrip().endswith("| R |"), rahu)
+
+    def test_appendix_d_carries_sodhita_ishta_and_yoga_status(self) -> None:
+        sys.path.insert(0, str(SCRIPTS))
+        from precompute_and_render import ishta_kashta_table, sodhita_sav_table, yoga_status_table
+
+        chart = {
+            "lagna": {"sign_idx": 4},
+            "shadbala": {
+                "Sun": {"ishta_phala": 21.22, "kashta_phala": 36.74, "sb_strict": 0.6855},
+                "Moon": {"ishta_phala": 15.3, "kashta_phala": 39.57, "sb_strict": 0.6705},
+            },
+            "sodhita_ashtakavarga": {"sodhita_bhinnashtakavarga": {
+                "Sun": {sign: 1 for sign in SIGNS},
+                "Moon": {sign: 2 for sign in SIGNS},
+            }},
+            "yogas": [{"name": "Raj Yoga (1L–kendra/trikona)", "formed_by": ["Jupiter", "Sun"],
+                       "description": "demo"}],
+            "kaal_sarpa": {"present": True, "type": "Partial (Saturn outside)",
+                           "rahu_sign": "Sagittarius", "ketu_sign": "Gemini"},
+            "gandanta": [{"planet": "Venus", "sign": "Cancer", "degree": 27.32,
+                          "junction": "Cancer-Leo", "position": "end_of_water_sign"}],
+        }
+        ishta = "\n".join(ishta_kashta_table(chart))
+        self.assertIn("净损", ishta)
+        sodhita = "\n".join(sodhita_sav_table(chart))
+        self.assertIn("合计", sodhita)
+        self.assertIn("宫号", sodhita)
+        # 两星 × 每座 1 与 2 → 合计行每座之和应为 3
+        total_line = [line for line in sodhita.splitlines() if line.startswith("| 合计")][0]
+        self.assertEqual(total_line.count("| 3 "), 12, total_line)
+        status = "\n".join(yoga_status_table(chart))
+        self.assertIn("Kaal Sarpa", status)
+        self.assertIn("present=True", status)
+        self.assertIn("Gandanta", status)
 
     def test_hygiene_blocks_stray_files(self) -> None:
         deliver = self.tmp / "hyg"

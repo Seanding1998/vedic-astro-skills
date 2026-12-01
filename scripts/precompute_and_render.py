@@ -716,7 +716,7 @@ def placement_table(chart: dict[str, Any]) -> list[str]:
     for name in PLANET_ORDER:
         data = chart["planets"][name]
         motion = []
-        if data.get("retrograde") and name not in ("Rahu", "Ketu"):
+        if data.get("retrograde"):
             motion.append("R")
         if data.get("is_combust"):
             motion.append("燃烧")
@@ -774,9 +774,71 @@ def sav_table(chart: dict[str, Any]) -> list[str]:
     sav = chart.get("sav") or {}
     if not sav:
         return ["（SAV 不可用）"]
-    header = [*SIGN_ABBR, "合计"]
+    lagna_idx = int((chart.get("lagna") or {}).get("sign_idx", 0))
+    header = ["宫号", *SIGN_ABBR, "合计"]
+    house_row = [str((idx - lagna_idx) % 12 + 1) for idx in range(12)]
     row = [int(sav.get(sign, 0)) for sign in SIGNS]
-    return md_table(header, [[*row, sum(row)]])
+    return md_table(header, [house_row, [*row, sum(row)]])
+
+
+def sodhita_sav_table(chart: dict[str, Any]) -> list[str]:
+    """净化 SAV（Sodhita）：逐星座合计 7 星的 BAV 净化分。"""
+    block = (chart.get("sodhita_ashtakavarga") or {}).get("sodhita_bhinnashtakavarga") or {}
+    if not block:
+        return ["（净化 SAV 不可用）"]
+    rows: list[list[Any]] = []
+    totals = {sign: 0 for sign in SIGNS}
+    for name in ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]:
+        row = block.get(name) or {}
+        values = [int(row.get(sign, 0)) for sign in SIGNS]
+        for sign, value in zip(SIGNS, values):
+            totals[sign] += value
+        rows.append([name, *values, sum(values)])
+    lagna_idx = int((chart.get("lagna") or {}).get("sign_idx", 0))
+    rows.append(["宫号", *[(idx - lagna_idx) % 12 + 1 for idx in range(12)], ""])
+    rows.append(["合计", *[totals[sign] for sign in SIGNS], sum(totals.values())])
+    return md_table(["行星", *SIGN_ABBR, "行合计"], rows)
+
+
+def ishta_kashta_table(chart: dict[str, Any]) -> list[str]:
+    """Ishta / Kashta：得失轴，与 Shadbala 强弱轴不同源。"""
+    sb = chart.get("shadbala") or {}
+    rows: list[list[Any]] = []
+    for name in SEVEN:
+        block = sb.get(name) or {}
+        ishta = block.get("ishta_phala")
+        kashta = block.get("kashta_phala")
+        if ishta is None and kashta is None:
+            continue
+        net = (float(ishta or 0.0) - float(kashta or 0.0))
+        rows.append([name, _fmt_deg(ishta), _fmt_deg(kashta), f"{net:+.2f}",
+                     "净得" if net > 0 else ("净损" if net < 0 else "持平"),
+                     _fmt_deg(block.get("sb_strict"))])
+    if not rows:
+        return ["（Ishta/Kashta 不可用）"]
+    return md_table(["行星", "Ishta", "Kashta", "净值", "方向", "sb_strict（强弱轴，对照）"], rows)
+
+
+def yoga_status_table(chart: dict[str, Any]) -> list[str]:
+    """已成立格局与特殊状态（含被否证项），避免选择性摘取。"""
+    rows: list[list[Any]] = []
+    for yoga in chart.get("yogas") or []:
+        rows.append(["格局", yoga.get("name"), ", ".join(yoga.get("formed_by") or []),
+                     str(yoga.get("description") or "")[:60]])
+    sarpa = chart.get("kaal_sarpa") or {}
+    if sarpa:
+        rows.append(["特殊状态", "Kaal Sarpa", f"{sarpa.get('rahu_sign')}–{sarpa.get('ketu_sign')}",
+                     f"present={sarpa.get('present')}｜{sarpa.get('type')}"])
+    yuddha = chart.get("graha_yuddha")
+    if yuddha:
+        rows.append(["特殊状态", "Graha Yuddha", "—", str(yuddha)[:60]])
+    for g in chart.get("gandanta") or []:
+        rows.append(["特殊状态", f"Gandanta（{g.get('planet')}）",
+                     f"{g.get('sign')} {g.get('degree')}°",
+                     f"{g.get('junction')}｜{g.get('position')}"])
+    if not rows:
+        return ["（无已成立格局）"]
+    return md_table(["类别", "名称", "涉及", "说明"], rows)
 
 
 def bav_table(chart: dict[str, Any]) -> list[str]:
@@ -954,12 +1016,15 @@ def _closure_block(slots: dict[str, Any], chart: dict[str, Any], figs: dict[str,
         f"- 诊断汇总：{pick('diagnosis', '诊断汇总', default='待填')}",
         f"- 出生时间稳定度：{stability}",
         f"- 校验等级：{grade}",
-        "",
-        "请确认以上验证结果。",
-        '回复"继续"→ 进入完整拆盘（第二阶段）',
-        "回复具体疑问 → 针对性补充",
-        "===",
     ]
+    if status != "complete":
+        lines.extend([
+            "",
+            "请确认以上验证结果。",
+            '回复"继续"→ 进入完整拆盘（第二阶段）',
+            "回复具体疑问 → 针对性补充",
+        ])
+    lines.append("===")
     if status:
         lines.append("")
         lines.append(f"> 报告状态：`{status}`")
@@ -1096,12 +1161,17 @@ def render_report(chart: dict[str, Any], figs: dict[str, Any], slots: dict[str, 
     # ---- 附录 C 稳定度与校正收口
     bodyC = ["## 附录 C 稳定度与校正收口", ""]
     bodyC.extend(_prose_lines(appendix_slots.get("C") or appendix_slots.get("附录 C")))
+    bodyC.append("")
     sens = chart.get("sensitivity") or {}
     if sens:
-        bodyC.append("")
         bodyC.append(
-            f"- ±{sens.get('window_minutes', 4)} 分钟稳定度：`{sens.get('verdict')}`"
-            f"（上升偏移 `{sens.get('lagna_shift_deg')}°`，月宿 pada 稳定 `{sens.get('moon_pada_stable')}`）"
+            f"- 承重（D1 宫位/上升）：`{sens.get('verdict')}`，上升偏移 `{sens.get('lagna_shift_deg')}°`，"
+            f"月宿 pada 稳定 `{sens.get('moon_pada_stable')}`，宫位稳定 `{sens.get('houses_stable')}`"
+        )
+    if figs.get("transitions"):
+        bodyC.append(
+            "- 锐边在分盘：下列换座临界中，距出生时刻最近的一条决定 D9/D10 的命宫归属；"
+            "分盘结论只能用到「星座」级，不得以分盘宫位编号为骨架。"
         )
     drift = (figs.get("figures") or {}).get("dasha_drift_per_min", {}).get("value")
     if drift is not None:
@@ -1120,9 +1190,21 @@ def render_report(chart: dict[str, Any], figs: dict[str, Any], slots: dict[str, 
     bodyD.append("")
     bodyD.extend(shadbala_table(chart))
     bodyD.append("")
-    bodyD.append("**SAV（Sarvashtakavarga）**")
+    bodyD.append("**Ishta / Kashta（得失轴——与上表强弱轴不同源，不可互相替代）**")
+    bodyD.append("")
+    bodyD.extend(ishta_kashta_table(chart))
+    bodyD.append("")
+    bodyD.append("**SAV（Sarvashtakavarga，原始口径；下方附宫号行）**")
     bodyD.append("")
     bodyD.extend(sav_table(chart))
+    bodyD.append("")
+    bodyD.append("**净化 SAV（Sodhita Sarvashtakavarga，与原始 SAV 可能不同向）**")
+    bodyD.append("")
+    bodyD.extend(sodhita_sav_table(chart))
+    bodyD.append("")
+    bodyD.append("**已成立格局与特殊状态（含需降权项）**")
+    bodyD.append("")
+    bodyD.extend(yoga_status_table(chart))
     bodyD.append("")
     bodyD.append("**BAV（Bhinnashtakavarga）**")
     bodyD.append("")

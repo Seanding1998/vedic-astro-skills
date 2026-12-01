@@ -35,6 +35,10 @@
     模板渲染「=== 验证闭环完成 ===」确认块（缺省项由 `figures`/稳定度自动填），
     并**同时写入总报告与 `sections/09`**，避免手补总报告导致与 `sections/` 不同步；
     `report.meta.json` 增加 `closure_block_present` 供门禁与审查读取。
+    `status=complete` 时确认块自动去掉「回复继续」等第一阶段交互话术。
+  - 附录 D 扩充：**净化 SAV（Sodhita）逐星座表 + 宫号行**、**Ishta/Kashta 得失轴**
+    （与 Shadbala 强弱轴并列，声明两轴不同源）、**已成立格局与特殊状态表**
+    （含 Kaal Sarpa / Gandanta / 全部 Yoga 及 formed_by），避免只摘吉格、漏掉需降权项。
 - **`scripts/delivery_check.py`（从个人学习库迁入并修复）**
   - `cmd_kpi` 改为扫「标题 + 正文」（实测同一份报告：旧版 `caliber=0`，新版 `caliber=42`）。
   - **`kpi` 降级 Warn-only**，不达标只打印 `kpi=warn`，退出码仍为 0；CI 需阻断时加 `--strict-kpi`。
@@ -79,12 +83,20 @@
   `precompute/render` 全链路（含 `closure_block` 三种形态与总报告/sections 同步性）、
   `delivery_check` 四个子命令（含漂移、`--require-closure-block` 正反例与负例）、
   年份可追溯白名单。
-- 全量 `python -m unittest discover -s tests -p "test_*.py"` → **35 项全绿**（Python 3.11/3.13 均验证）。
+- 全量 `python -m unittest discover -s tests -p "test_*.py"` → **38 项全绿**（Python 3.11/3.13 均验证）。
 - CI 新增「CWD 不写 SVG」「v4 管线 + `--require-closure-block` 正反例 + HTML 打包」
   「星历来源必须显式记录」三个步骤。
 - **跨盘端到端盲测**（库外临时目录）：案例 A 双子上升零事件盘、案例 B 1988 夏令时盘、
   案例 C 巨蟹上升 6 事件两阶段盘 —— 三次 `delivery_check all` 均 `ALL=ok`、C1–C11 11/11、
   各 9 个 section，案例 C 第二阶段产出单文件 HTML。
+- **独立子代理两阶段审查实测**（1991-09-12 成都盘，男）：按 `review-prompt.md` 走
+  Phase A（干净上下文先建证据账本，不看候选答案）→ Phase B（对照判 L1–L5），
+  再按契约跑第 2、3 轮。审查抓到 6 条阻断项（3×S1 + 3×S2）与 15 条 backlog，例如：
+  用「本垣」推「驱动力强」而严格口径 `sb_strict=0.6855` 未达标；把「部分 Kaal Sarpa」
+  写成「没有该格」；金星兼 3/10 宫主只写 10 宫面；闭环块把同族事件计成命中率；
+  Raja Yoga 成局者错列水星。修订后第 3 轮 **PASS / release_allowed=true**。
+  该轮同时暴露出三处工具缺口（已修）：附录 D 缺净化 SAV 与 Ishta/Kashta 两轴、
+  罗喉/计度逆行状态列错标为 D、`complete` 状态仍输出第一阶段交互话术。
 
 ## v1.6.0 — 英文 Reference 架构重构、三层调度与六大生活专题深度扩充 (2026-12-01)
 

@@ -28,9 +28,13 @@
     复现校验（v3 硬编码 → v4 公式值）：`13.8248 → 13.8248`、`1.9415 → 1.9408`、
     `-13.05 → -13.025`、`29.7333 → 29.73`、`79.08 → 79.08`、`14.73 → 14.73`。
   - `render`：脚本直出基础落点表、C1–C11、SAV/BAV、Shadbala 双口径、燃烧余量、Pushkara、
-    Vimshopaka、四支时标、全部换座临界；AI 只填白话槽位；**完整切分 8 个 section**
-    （含此前被漏掉的「四、初步方向」与「附录 D」）；`report.meta.json` 保留真实数值、
-    时间戳与 `input_fingerprint`（不再删空字段躲 `mismatch`）。
+    Vimshopaka、四支时标、全部换座临界；AI 只填白话槽位；**完整切分 9 个 section**
+    （含此前被漏掉的「四、初步方向」「附录 D」与 `09-报告状态与验证闭环`）；`report.meta.json`
+    保留真实数值、时间戳与 `input_fingerprint`（不再删空字段躲 `mismatch`）。
+  - `render` 新增 **`slots.closure_block`**：支持字符串或对象两种形式，按 SKILL.md
+    模板渲染「=== 验证闭环完成 ===」确认块（缺省项由 `figures`/稳定度自动填），
+    并**同时写入总报告与 `sections/09`**，避免手补总报告导致与 `sections/` 不同步；
+    `report.meta.json` 增加 `closure_block_present` 供门禁与审查读取。
 - **`scripts/delivery_check.py`（从个人学习库迁入并修复）**
   - `cmd_kpi` 改为扫「标题 + 正文」（实测同一份报告：旧版 `caliber=0`，新版 `caliber=42`）。
   - **`kpi` 降级 Warn-only**，不达标只打印 `kpi=warn`，退出码仍为 0；CI 需阻断时加 `--strict-kpi`。
@@ -70,15 +74,17 @@
 
 ### 测试与 CI
 
-- 新增 `tests/test_v4_pipeline.py`（24 项）：1L Raja、BPHS 相位、Parivartana、Pushkara、
+- 新增 `tests/test_v4_pipeline.py`（25 项）：1L Raja、BPHS 相位、Parivartana、Pushkara、
   严格 Dig Bala、D9 公式、1986–1991 夏令时帧一致性、`.se1` 探测与回退、
-  `precompute/render` 全链路、`delivery_check` 四个子命令（含漂移与负例）、
+  `precompute/render` 全链路（含 `closure_block` 三种形态与总报告/sections 同步性）、
+  `delivery_check` 四个子命令（含漂移、`--require-closure-block` 正反例与负例）、
   年份可追溯白名单。
-- 全量 `python -m unittest discover -s tests -p "test_*.py"` → **34 项全绿**（Python 3.11/3.13 均验证）。
-- CI 新增「CWD 不写 SVG」「v4 管线 + 门禁 + HTML 打包」「星历来源必须显式记录」三个步骤。
+- 全量 `python -m unittest discover -s tests -p "test_*.py"` → **35 项全绿**（Python 3.11/3.13 均验证）。
+- CI 新增「CWD 不写 SVG」「v4 管线 + `--require-closure-block` 正反例 + HTML 打包」
+  「星历来源必须显式记录」三个步骤。
 - **跨盘端到端盲测**（库外临时目录）：案例 A 双子上升零事件盘、案例 B 1988 夏令时盘、
   案例 C 巨蟹上升 6 事件两阶段盘 —— 三次 `delivery_check all` 均 `ALL=ok`、C1–C11 11/11、
-  各 8 个 section，案例 C 第二阶段产出单文件 HTML。
+  各 9 个 section，案例 C 第二阶段产出单文件 HTML。
 
 ## v1.6.0 — 英文 Reference 架构重构、三层调度与六大生活专题深度扩充 (2026-12-01)
 

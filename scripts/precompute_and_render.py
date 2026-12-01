@@ -898,6 +898,74 @@ def _prose_lines(value: Any) -> list[str]:
     return out
 
 
+CLOSURE_MARK = "=== 验证闭环完成 ==="
+
+_STABILITY_ZH = {"robust": "稳定", "moderate": "中等", "fragile": "明显不稳"}
+
+
+def _closure_block(slots: dict[str, Any], chart: dict[str, Any], figs: dict[str, Any],
+                   status: str, event_years: list[int]) -> str:
+    """构建「验证闭环」确认块。
+
+    - `slots["closure_block"]` 为字符串 → 原样使用（必须自带 `=== 验证闭环完成 ===` 标记）。
+    - 为对象 → 按 SKILL.md 的固定格式渲染，缺省项由 figures/稳定度自动填。
+    - 缺省 → 返回空串（此时 `delivery_check preflight --require-closure-block` 会拦截）。
+
+    该块同时写入总报告与 `sections/09-报告状态与验证闭环.md`，避免两者不同步。
+    """
+    raw = slots.get("closure_block")
+    if raw is None:
+        return ""
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return ""
+        return text if CLOSURE_MARK in text else f"{CLOSURE_MARK}\n{text}\n==="
+
+    if not isinstance(raw, dict):
+        return ""
+
+    def pick(*keys: str, default: str = "") -> str:
+        for key in keys:
+            value = raw.get(key)
+            if value not in (None, ""):
+                return str(value)
+        return default
+
+    summary = (figs.get("checks") or {}).get("_summary") or {}
+    passed, total = summary.get("passed", "?"), summary.get("total", "?")
+    grade = pick("grade", "校验等级", default=str(summary.get("grade") or "待评估"))
+    stability_raw = str((chart.get("sensitivity") or {}).get("verdict") or "")
+    stability = pick(
+        "stability", "出生时间稳定度",
+        default=_STABILITY_ZH.get(stability_raw, stability_raw or "待评估"),
+    )
+    gate = pick("gate", "闸门状态", default="未评估")
+    empty_note = "零事件输入，比例无定义" if not event_years else "待填"
+
+    lines = [
+        CLOSURE_MARK,
+        f"闸门状态：{gate}",
+        f"- 一致性检查：C1-C11 通过 {pick('checks', '一致性检查', default=f'{passed}/{total} 项')}",
+        "- 既往事件回看：",
+        f"  信号命中率：{pick('signals', '信号命中率', default=empty_note)}",
+        f"  推断合理性：{pick('reasonableness', '推断合理性', default=empty_note)}",
+        f"  信息完备度：{pick('completeness', '信息完备度', default=empty_note)}",
+        f"- 诊断汇总：{pick('diagnosis', '诊断汇总', default='待填')}",
+        f"- 出生时间稳定度：{stability}",
+        f"- 校验等级：{grade}",
+        "",
+        "请确认以上验证结果。",
+        '回复"继续"→ 进入完整拆盘（第二阶段）',
+        "回复具体疑问 → 针对性补充",
+        "===",
+    ]
+    if status:
+        lines.append("")
+        lines.append(f"> 报告状态：`{status}`")
+    return "\n".join(lines)
+
+
 def render_report(chart: dict[str, Any], figs: dict[str, Any], slots: dict[str, Any]) -> dict[str, Any]:
     """返回 {report_markdown, sections: {filename: body}, meta: {...}}"""
     md = chart.get("metadata") or {}
@@ -1104,8 +1172,25 @@ def render_report(chart: dict[str, Any], figs: dict[str, Any], slots: dict[str, 
     full.extend(bodyD)
     full.append("")
 
-    # ---- 报告状态（验证闭环确认块由 AI 在交付前补；此处只留机器状态行）
-    full.append(f"> 报告状态：`{status}`｜模型 `{figs['meta']['model_id']}`｜生成 `{generated_at}`")
+    # ---- 报告状态与验证闭环（总报告与 sections 必须同源）
+    closure = _closure_block(slots, chart, figs, status, event_years)
+    body9 = ["## 报告状态与验证闭环", ""]
+    body9.append(
+        f"> 报告状态：`{status}`｜模型 `{figs['meta']['model_id']}`｜生成 `{generated_at}`"
+        f"｜输入指纹 `{figs['meta']['input_fingerprint']}`"
+    )
+    body9.append("")
+    if closure:
+        body9.append(closure)
+        body9.append("")
+    else:
+        body9.append(
+            "（本稿尚未写入验证闭环确认块；交付前须由 AI 按 SKILL.md 模板填入 "
+            "`slots.closure_block` 后重跑 render，确认块会同时进入总报告与本末节。）"
+        )
+        body9.append("")
+    sections["09-报告状态与验证闭环.md"] = "\n".join(body9).strip() + "\n"
+    full.extend(body9)
     full.append("")
 
     meta = {
@@ -1121,6 +1206,7 @@ def render_report(chart: dict[str, Any], figs: dict[str, Any], slots: dict[str, 
         ),
         "notes": [str(n) for n in (slots.get("notes") or [])],
         "event_years": event_years,
+        "closure_block_present": bool(closure and CLOSURE_MARK in closure),
         "generated_at": generated_at,
         "input_fingerprint": figs["meta"]["input_fingerprint"],
         "figures_count": len(figs.get("figures") or {}),

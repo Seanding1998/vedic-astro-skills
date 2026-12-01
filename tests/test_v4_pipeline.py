@@ -381,6 +381,43 @@ class PipelineTests(unittest.TestCase):
             [sys.executable, *args], capture_output=True, text=True, encoding="utf-8", env=env,
         )
 
+    def test_closure_block_rendering_forms(self) -> None:
+        sys.path.insert(0, str(SCRIPTS))
+        from precompute_and_render import CLOSURE_MARK, _closure_block
+
+        chart = {"sensitivity": {"verdict": "fragile"}}
+        figs = {"checks": {"_summary": {"passed": 11, "total": 11, "grade": "🔴极高"}},
+                "meta": {"model_id": "m", "input_fingerprint": "sha256:x"}}
+
+        # 缺省 → 空串（由 --require-closure-block 拦截）
+        self.assertEqual(_closure_block({}, chart, figs, "pending_verification", []), "")
+
+        # 字符串：补标记
+        text = _closure_block({"closure_block": "闸门状态：通过"}, chart, figs, "complete", [])
+        self.assertTrue(text.startswith(CLOSURE_MARK))
+        self.assertIn("闸门状态：通过", text)
+
+        # 字符串已带标记：原样保留，不重复加
+        already = f"{CLOSURE_MARK}\n闸门状态：通过\n==="
+        self.assertEqual(_closure_block({"closure_block": already}, chart, figs, "complete", []), already)
+
+        # 对象：按 SKILL.md 模板填，缺省项回落到 figures / 稳定度
+        block = _closure_block(
+            {"closure_block": {"gate": "通过", "diagnosis": "主要是信息不足"}},
+            chart, figs, "complete", [2020],
+        )
+        self.assertIn(CLOSURE_MARK, block)
+        self.assertIn("闸门状态：通过", block)
+        self.assertIn("C1-C11 通过 11/11 项", block)
+        self.assertIn("明显不稳", block)          # fragile → 明显不稳
+        self.assertIn("🔴极高", block)
+        self.assertIn("主要是信息不足", block)
+        self.assertIn("请确认以上验证结果。", block)
+
+        # 零事件时命中率类字段给「比例无定义」而不是空格
+        zero = _closure_block({"closure_block": {}}, chart, figs, "pending_verification", [])
+        self.assertIn("零事件输入，比例无定义", zero)
+
     def test_pipeline_end_to_end_and_gates(self) -> None:
         # PLAN.md 三行
         (self.work / "PLAN.md").write_text(
@@ -410,7 +447,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(figs["checks"]["_summary"]["total"], 11)
         self.assertTrue((self.work / "RUNLOG.md").is_file())
 
-        # render
+        # 无 slots 渲染 → sections 齐全但缺验证闭环块，--require-closure-block 必须拦
         proc = self._run(
             str(SCRIPTS / "precompute_and_render.py"), "render",
             "--chart", str(self.chart_path), "--figures", str(self.work / "figures.json"),
@@ -418,25 +455,76 @@ class PipelineTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         section_files = sorted(p.name for p in (self.deliver / "sections").iterdir())
-        self.assertEqual(len(section_files), 8, section_files)
+        self.assertEqual(len(section_files), 9, section_files)
         self.assertIn("04-初步方向.md", section_files)
         self.assertIn("08-附录D原始数据.md", section_files)
+        self.assertIn("09-报告状态与验证闭环.md", section_files)
         report = (self.deliver / "report.md").read_text(encoding="utf-8")
         for heading in ("一、基础盘面", "二、结构维度", "三、既往事件回看", "四、初步方向",
                         "附录 A", "附录 B", "附录 C", "附录 D"):
             self.assertIn(heading, report)
+        self.assertNotIn("=== 验证闭环完成 ===", report)
+        early_meta = json.loads((self.deliver / "report.meta.json").read_text(encoding="utf-8"))
+        self.assertFalse(early_meta["closure_block_present"])
+
+        missing = self._run(
+            str(SCRIPTS / "delivery_check.py"), "preflight", "--work", str(self.work),
+            "--require-closure-block", "--report", str(self.deliver / "report.md"),
+        )
+        self.assertEqual(missing.returncode, 1, missing.stdout)
+        self.assertIn("验证闭环", missing.stdout)
+
+        # 带 closure_block 的 slots → 总报告与 sections 同步出现确认块，preflight 放行
+        slots_path = self.tmp / "slots-closure.json"
+        slots_path.write_text(json.dumps({
+            "title": "测试报告",
+            "client": "匿名（测试）",
+            "event_years": [],
+            "closure_block": {
+                "gate": "通过",
+                "checks": "11/11 项",
+                "stability": "稳定",
+                "grade": "🔴极高",
+                "diagnosis": "无硬冲突",
+            },
+        }, ensure_ascii=False), encoding="utf-8")
+        proc = self._run(
+            str(SCRIPTS / "precompute_and_render.py"), "render",
+            "--chart", str(self.chart_path), "--figures", str(self.work / "figures.json"),
+            "--slots", str(slots_path), "--deliver", str(self.deliver),
+            "--report-name", "report.md",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        report = (self.deliver / "report.md").read_text(encoding="utf-8")
+        last_section = (self.deliver / "sections" / "09-报告状态与验证闭环.md").read_text(encoding="utf-8")
+        self.assertIn("=== 验证闭环完成 ===", report)
+        self.assertIn("=== 验证闭环完成 ===", last_section)
+        # 同步性：确认块必须逐字出现在 sections 末节里，而不是只存在于总报告
+        block = report.split("=== 验证闭环完成 ===", 1)[1].split("请确认以上验证结果", 1)
+        self.assertIn("闸门状态：通过", block[0])
+        self.assertIn("闸门状态：通过", last_section)
+        ok_meta = json.loads((self.deliver / "report.meta.json").read_text(encoding="utf-8"))
+        self.assertTrue(ok_meta["closure_block_present"])
+
+        closed = self._run(
+            str(SCRIPTS / "delivery_check.py"), "preflight", "--work", str(self.work),
+            "--require-closure-block", "--report", str(self.deliver / "report.md"),
+        )
+        self.assertEqual(closed.returncode, 0, closed.stdout)
+
         meta = json.loads((self.deliver / "report.meta.json").read_text(encoding="utf-8"))
         for key in ("lang", "client_name", "lagna", "gender", "status", "report_kind",
                     "source_system", "notes", "generated_at", "input_fingerprint"):
             self.assertIn(key, meta)
         self.assertGreater(meta["figures_count"], 50)
 
-        # delivery_check all
+        # delivery_check all（带 --require-closure-block）
         proc = self._run(
             str(SCRIPTS / "delivery_check.py"), "all",
             "--work", str(self.work), "--deliver", str(self.deliver),
             "--report", str(self.deliver / "report.md"),
             "--meta", str(self.deliver / "report.meta.json"),
+            "--require-closure-block",
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("preflight=ok", proc.stdout)

@@ -80,8 +80,27 @@ jobs:
           python scripts/vedic_native_calculator.py --date 1993-07-04 --time 06:32 --lat 22.5431 --lon 114.0579 --tz Asia/Shanghai --place Shenzhen --output .tmp/v4/native.md --json-output .tmp/v4/work/structured_data_native.json
           printf '1. 最小可用交付\n2. 交付骨架\n3. 最可能错 A/B/C\n' > .tmp/v4/work/PLAN.md
           python scripts/precompute_and_render.py figures --chart .tmp/v4/work/structured_data_native.json --out .tmp/v4/work --no-numeric
-          python scripts/precompute_and_render.py render --chart .tmp/v4/work/structured_data_native.json --figures .tmp/v4/work/figures.json --deliver .tmp/v4/deliver --report-name report.md
-          python scripts/delivery_check.py all --work .tmp/v4/work --deliver .tmp/v4/deliver --report .tmp/v4/deliver/report.md
+          # 无 closure_block：渲染本身成功，但 --require-closure-block 必须拦下
+          python scripts/precompute_and_render.py render --chart .tmp/v4/work/structured_data_native.json --figures .tmp/v4/work/figures.json --deliver .tmp/v4/deliver-nocb --report-name report.md
+          test -f .tmp/v4/deliver-nocb/sections/09-报告状态与验证闭环.md
+          if python scripts/delivery_check.py preflight --work .tmp/v4/work --require-closure-block --report .tmp/v4/deliver-nocb/report.md; then
+            echo "缺少验证闭环块却通过了 preflight（负例失效）"; exit 1
+          fi
+          echo "负例通过：缺验证闭环块被 preflight 拦截"
+          # 带 closure_block：总报告与 sections 末节必须同步出现确认块
+          python - <<'PY'
+          import json, pathlib
+          pathlib.Path(".tmp/v4/slots.json").write_text(json.dumps({
+              "title": "CI 报告",
+              "client": "CI（自动）",
+              "closure_block": {"gate": "通过", "diagnosis": "CI 冒烟：无硬冲突"},
+          }, ensure_ascii=False), encoding="utf-8")
+          PY
+          python scripts/precompute_and_render.py render --chart .tmp/v4/work/structured_data_native.json --figures .tmp/v4/work/figures.json --slots .tmp/v4/slots.json --deliver .tmp/v4/deliver --report-name report.md
+          grep -q '=== 验证闭环完成 ===' .tmp/v4/deliver/report.md
+          grep -q '=== 验证闭环完成 ===' .tmp/v4/deliver/sections/09-报告状态与验证闭环.md
+          python scripts/delivery_check.py preflight --work .tmp/v4/work --require-closure-block --report .tmp/v4/deliver/report.md
+          python scripts/delivery_check.py all --work .tmp/v4/work --deliver .tmp/v4/deliver --report .tmp/v4/deliver/report.md --require-closure-block
           python scripts/build_report_html.py .tmp/v4/deliver
           test -f .tmp/v4/deliver/dist/report.html
           test -f .tmp/v4/deliver/sections/04-初步方向.md

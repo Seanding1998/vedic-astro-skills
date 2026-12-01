@@ -175,12 +175,14 @@ python scripts/precompute_and_render.py figures --chart WORK/structured_data_nat
   --out WORK --scan-narrow WORK/time_scan_narrow.json
 
 # 4) 渲染报告（AI 只填 slots 里的白话，表格与 meta 由脚本直出）
+#    slots.closure_block 提供「=== 验证闭环完成 ===」确认块，
+#    脚本会同时写进总报告与 sections/09-报告状态与验证闭环.md
 python scripts/precompute_and_render.py render --chart WORK/structured_data_native.json \
   --figures WORK/figures.json --slots slots.json --deliver DELIVER
 
 # 5) 交付闸（kpi 默认仅提示；CI 需阻断时加 --strict-kpi）
 python scripts/delivery_check.py all --work WORK --deliver DELIVER \
-  --report DELIVER/命盘报告.md --meta DELIVER/report.meta.json
+  --report DELIVER/命盘报告.md --meta DELIVER/report.meta.json --require-closure-block
 
 # 6) 打包单文件 HTML
 python scripts/build_report_html.py DELIVER

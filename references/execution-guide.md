@@ -40,7 +40,13 @@
 ```text
 正文：一、基础盘面 ｜ 二、结构维度（8 条） ｜ 三、既往事件回看 ｜ 四、初步方向
 附录：A 一致性与校验 ｜ B 口径差异表（≤6 行） ｜ C 稳定度与校正收口 ｜ D 强弱原始数据
+末节：报告状态与验证闭环（`sections/09`）
 ```
+
+**验证闭环确认块**（`=== 验证闭环完成 ===`）走 `slots.closure_block` 传给
+`precompute_and_render render`，脚本会同时写进总报告与 `sections/09-报告状态与验证闭环.md`。
+**禁止手补总报告**——那样总报告与 `sections/` 会再次不同步，`build_report_html.py` 打包出的
+HTML 里就不会有确认块。`delivery_check preflight --require-closure-block` 守这一条。
 
 ### 2.2 配比（交付前用 `delivery_check kpi` 量）
 

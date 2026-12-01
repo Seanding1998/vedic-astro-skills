@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - "scripts/vedic_native_calculator.py"
+      - "scripts/location_resolver.py"
+      - "scripts/dasha_query.py"
+      - "scripts/time_scan.py"
+      - "scripts/synastry_calc.py"
       - "scripts/chart_sanity_check.py"
       - "requirements-native-calculator.txt"
       - "tests/test_native_calculator.py"
@@ -11,6 +15,10 @@ on:
   pull_request:
     paths:
       - "scripts/vedic_native_calculator.py"
+      - "scripts/location_resolver.py"
+      - "scripts/dasha_query.py"
+      - "scripts/time_scan.py"
+      - "scripts/synastry_calc.py"
       - "scripts/chart_sanity_check.py"
       - "requirements-native-calculator.txt"
       - "tests/test_native_calculator.py"
@@ -22,7 +30,7 @@ permissions:
 
 jobs:
   verify:
-    name: SAV/BAV regression
+    name: Native calculator & sanity regression
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,11 +42,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-native-calculator.txt
       - name: Compile calculator modules
-        run: python -m py_compile scripts/vedic_native_calculator.py scripts/chart_sanity_check.py scripts/jhora_markdown_bridge.py
-      - name: Run direct SAV/BAV regression
+        run: python -m py_compile scripts/vedic_native_calculator.py scripts/location_resolver.py scripts/dasha_query.py scripts/time_scan.py scripts/synastry_calc.py scripts/chart_sanity_check.py scripts/jhora_markdown_bridge.py
+      - name: Run full native regression tests
         run: python -m unittest discover -s tests -p "test_native_calculator.py" -v
-      - name: Verify the generated JSON through the shared sanity checker
+      - name: Verify the generated JSON through the shared sanity checker and dasha_query
         run: |
           mkdir -p .tmp
-          python scripts/vedic_native_calculator.py --date 2002-12-11 --time 20:47 --lat 25.4333 --lon 119.0 --tz Asia/Shanghai --place Quanzhou --output .tmp/native.md --json-output .tmp/native.json --require-ashtakavarga
+          python scripts/vedic_native_calculator.py --date 2002-12-11 --time 20:47 --lat 25.4333 --lon 119.0 --tz Asia/Shanghai --place Quanzhou --output .tmp/native.md --json-output .tmp/native.json --chart-svg-output .tmp/d1_south.svg --north-svg-output .tmp/d1_north.svg --d9-svg-output .tmp/d9_south.svg --require-ashtakavarga
           python scripts/chart_sanity_check.py .tmp/native.json
+          python scripts/dasha_query.py .tmp/native.json --year 2026 --level pd
+          python scripts/time_scan.py --date 2002-12-11 --time 20:47 --lat 25.4333 --lon 119.0 --tz Asia/Shanghai --window 5 --output .tmp/scan.md
+          python scripts/synastry_calc.py --person-a .tmp/native.json --person-b .tmp/native.json --output .tmp/synastry.md

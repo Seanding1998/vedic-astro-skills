@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.5.0 — 一键全盘计算、规则下沉、时间校准与双人合盘 (2026-12-01)
+
+### 新增与升级
+
+- **一键全盘原生引擎**：`scripts/vedic_native_calculator.py` 改用跨平台 `dashaflow + tzdata` 底座，直接输出 D1 与 14 张分盘（D2–D60，含 D9/D10/D4）、完整 5 级 Vimshottari（9 MD / 81 AD / 729 PD）、Yogini/Chara Dasha、Shadbala 与 Ishta/Kashta Phala、SAV/BAV、Jaimini（7K/8K/AL/UL/Karakamsha）及 ±4 分钟出生时间稳定度审计；兼容 `scripts/chart_sanity_check.py` R1–R10 全部校验。
+- **严格地点与时区解析**：新增 `scripts/location_resolver.py`，支持经纬度直传以及符合「省 + 县（区/县级市）+ 乡（镇/街道）」格式的地址精确地理编码，中国大陆默认按 `Asia/Shanghai` 统一处理历史夏令时。
+- **双式 SVG 盘面与大运切片**：在原有南印度式 D1 SVG 基础上，新增北印度式菱形 D1 SVG 与 D9 SVG 支持；新增 `scripts/dasha_query.py` 按需切片查询任意年份或大运下的 AD/PD 区间。
+- **规则下沉与口径收紧**：计算器直接产出 P1.2 月相盈亏自然吉凶、BPHS 3.11 水星同宫转凶（`mercury_nature`）与 4 条 Lagna 反差信号（`lagna_contrast`）；同步更新 `references/` 中的 D9 房东弱打折、单项落陷非作废及大运条件口径。
+- **出生时间校准与双人合盘**：新增 `scripts/time_scan.py`（`references/出生时间校准.md`，二分法秒级定位 D1/D9/D10 换座时刻）与 `scripts/synastry_calc.py`（`references/合盘.md`，双向叠盘与 Ashtakoota/Kuja Dosha 校核）。
+- **测试与 CI**：`tests/test_native_calculator.py` 与 `.github/workflows/native-calculator.yml` 扩充覆盖至 9 项回归测试及端到端 CLI 验证。
+
 ## v1.4.3 — 原生南印度式 D1 图形盘面 (2026-10-14)
 
 ### 变更

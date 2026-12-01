@@ -12,16 +12,15 @@
 | --- | --- | --- |
 | JHora markdown/PDF 导入 | 已支持 | `jhora_markdown_bridge.py` 与 `chart_sanity_check.py` |
 | 紧凑 Ashtakavarga 表解析 | 已支持 | 支持 JHora `3x3` 边框格式 |
-| 原生 D1 排盘 | 已支持 | Swiss Ephemeris、TRUE_CITRA、Mean Node |
-| 图形盘面绘制 | 已支持 | 原生生成南印度式 D1 SVG，并在 Markdown 摘要中嵌入引用 |
-| SAV/BAV 原生计算 | 已支持 | 原生 D1 星座落点 + PyJHora Ashtakavarga 矩阵 |
-| SAV/BAV 守恒校验 | 已支持 | SAV=337、BAV 行常量、BAV 到 SAV 列和 |
+| 一键地理编码与时间处理 | 已支持 | `location_resolver.py`（严格 `省+县/区/县级市+乡/镇/街道` 或经纬度 + 中国夏令时） |
+| 原生全盘排盘（D1–D60 / D9 / D10） | 已支持 | `dashaflow`（Swiss Ephemeris、TRUE_CITRA/Lahiri、Mean Node） |
+| 图形盘面绘制 | 已支持 | 原生生成南印度式 / 北印度式 D1 与 D9 SVG |
+| 完整 5 级 Vimshottari & 按需查询 | 已支持 | 9 MD / 81 AD / 729 PD + `dasha_query.py` 按需切片，R9 校验 |
+| Shadbala & Jaimini & ±4m 稳定性 | 已支持 | 六重力量、7K/8K、AL/UL/Karakamsha、时间边界敏感度 |
+| 规则下沉自检 | 已支持 | P1.2 `lunar_phase`、`mercury_nature`（BPHS 3.11）、`lagna_contrast`（4 条反差） |
+| 出生时间校准 & 双人合盘 | 已支持 | `time_scan.py`（二分秒级换座）与 `synastry_calc.py`（双向叠盘 + Ashtakoota） |
+| SAV/BAV 原生计算与守恒校验 | 已支持 | SAV=337、BAV 行常量、BAV 到 SAV 列和（`chart_sanity_check.py`） |
 | 独立智能体断后校验 | 已支持 | 只能由新启动、无历史上下文子代理执行的两阶段证据账本审查；固定 PASS/REVISE 门槛 |
-| Nakshatra / pada | 已支持 | 由绝对黄经推导 |
-| 宫主、Chara Karaka、Graha Drishti、AL/UL | 已支持 | 原生 D1 数据 |
-| D9/D10/D4/D5 | 尝试输出 | 依赖 PyJHora，当前不作为 CI 的通过条件 |
-| Shadbala 修正层 | 未实现 | 继续从 JHora 导出取得 |
-| 完整 MD/AD/PD Vimsottari | 未实现 | 不用于月级或日级窗口结论 |
 
 本地排盘能力、CNWU16 上游实现、隔离安装结果和接入条件见[排盘能力调研与接入评估](排盘能力调研与接入评估.md)。
 

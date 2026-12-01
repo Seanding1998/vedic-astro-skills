@@ -1,11 +1,6 @@
-# Runtime dependencies for scripts/vedic_native_calculator.py.
-# PyJHora 4.8.6 omits several import-time dependencies from its package metadata.
-pysweph==2.10.3.5
+# Cross-platform runtime dependencies for vedic-astro native scripts.
+# Uses dashaflow (pyswisseph + built-in Moshier ephemeris fallback) and tzdata
+# so Windows/macOS/Linux work out of the box without PyJHora or timezonefinder timeouts.
+dashaflow>=1.5.3
+tzdata>=2024.1
 pytz>=2024.1
-numpy
-geocoder
-geopy
-requests
-timezonefinder
-python-dateutil
-PyJHora==4.8.6

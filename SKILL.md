@@ -181,9 +181,17 @@ description: 吠陀命盘分析中文入口。用于完整命盘研判、命主�
 ```
 用户的问题 … → 你自动匹配 →
 
-用户直接给出出生日期、当地时间、经纬度和 IANA 时区，并要求“排盘”“直接计算”或没有 JHora 导出：
-  → 先加载 references/calculator.md，安装 requirements-native-calculator.txt，运行 scripts/vedic_native_calculator.py --require-ashtakavarga
-  → 再按问题重心加载总盘、事业、婚姻或窗口与场域 reference；不把未通过校验的 SAV/BAV 用于结论
+用户直接给出出生日期、当地时间、出生地点（按「省+县(区/县级市)+乡(镇/街道)」或经纬度+IANA时区），并要求“排盘”“直接计算”或没有 JHora 导出：
+  → 先加载 references/calculator.md，安装 requirements-native-calculator.txt，运行 scripts/vedic_native_calculator.py --require-ashtakavarga（再用 scripts/chart_sanity_check.py 复核，细查月/日级运势使用 scripts/dasha_query.py）
+  → 再按问题重心加载总盘、事业、婚姻、合盘、校准或窗口与场域 reference；不把未通过校验的 SAV/BAV 用于结论
+
+问题涉及"出生时间不准""校准时间""只知道大概几点""时辰不确定"：
+  → 加载 references/出生时间校准.md + references/术语框架.md，使用 scripts/time_scan.py 扫描候选区间
+  → 告知用户："我先帮你扫描出生时间前后的盘面变化，再结合你的人生大事逐段核对。"
+
+问题涉及"合盘""配对""两个人看关系""结婚/合伙契合度"：
+  → 加载 references/合盘.md + references/术语框架.md，使用 scripts/synastry_calc.py 生成双向叠盘
+  → 告知用户："我先给两张盘做中性平扫与双向叠盘，再按你们的关系框架深看。"
 
 问题涉及"整张盘""全面分析""命盘研判""人生总览""我是什么样的人"：
   → 加载 references/总盘.md + references/术语框架.md
@@ -223,7 +231,9 @@ description: 吠陀命盘分析中文入口。用于完整命盘研判、命主�
 | 婚姻/感情 | `references/婚姻.md` | 关系模式、伴侣结构、时间窗口、风险与提醒 |
 | 时间+地点 | `references/窗口与场域.md` | 地点差异、迁移判断、时间窗口缩小、场域联合分析 |
 | 术语/框架 | `references/术语框架.md` | 八镜框架、校验规则、冲突裁定、术语定义 |
-| 出生信息直算、直接排盘 | `references/calculator.md` | 原生 D1、南印度式 SVG 盘面、SAV/BAV、机器可校验 JSON；之后再按问题加载专题 reference |
+| 出生信息直算、直接排盘 | `references/calculator.md` | 省县乡/经纬度一键排盘、D1–D60、5级 Vimshottari、Shadbala、SAV/BAV、南北印 SVG、规则下沉与可校验 JSON |
+| 出生时间校准 | `references/出生时间校准.md` | `time_scan.py` 分钟级扫描、二分秒级换座、重大事件 Dasha 核对 |
+| 双人合盘 | `references/合盘.md` | `synastry_calc.py` 中性平扫、双向叠盘、Ashtakoota 与四类关系六维矩阵 |
 | 交付前的个人化结论、数值结论或报告 | `references/审查与断后校验.md` | 两阶段、干净上下文审查代理的 fail-closed PASS/REVISE 协议 |
 | 包装 HTML | `scripts/build_report_html.py` | MD sections → 单文件自包含 HTML |
 
@@ -262,11 +272,12 @@ python "scripts/chart_sanity_check.py" <chart-input.json-or-jhora.md>
 
 当前版本对 JHora 的紧凑 Ashtakavarga 已支持 `3×3` 小方块边框精确解析：命中标准导出时，`SAV=337`、7 星 `BAV` 行常量、`BAV -> SAV` 列和会直接结构化进入 payload，而不是依赖 LLM 手动读表做算术。
 
-当用户提供完整出生信息但没有 JHora 导出时，先安装 `requirements-native-calculator.txt`，再运行：
+当用户提供出生信息（支持「省+县(区/县级市)+乡(镇/街道)」或经纬度+IANA时区）但没有 JHora 导出时，先安装 `requirements-native-calculator.txt`，再运行：
 
 ```bash
-python "scripts/vedic_native_calculator.py" --date YYYY-MM-DD --time HH:MM --lat LAT --lon LON --tz IANA_TIMEZONE --require-ashtakavarga --json-output structured_data_native.json --chart-svg-output vedic_chart_d1.svg
+python "scripts/vedic_native_calculator.py" --birth "YYYY-MM-DD HH:MM" --place "省县乡或坐标" --require-ashtakavarga --json-output structured_data_native.json --chart-svg-output vedic_chart_d1.svg --north-svg-output vedic_chart_d1_north.svg --d9-svg-output vedic_chart_d9.svg
 python "scripts/chart_sanity_check.py" structured_data_native.json
+python "scripts/dasha_query.py" structured_data_native.json --year YYYY --level pd   # 需细看月/日级 Dasha 时按需查询
 ```
 
 原生路径只有在 SAV 总和、BAV 行常量、BAV→SAV 列和全部通过时，才允许使用 SAV/BAV 数值结论；若用户已有 JHora 数据，仍保留 JHora markdown 解析作为优先交叉来源。

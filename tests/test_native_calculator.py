@@ -1,27 +1,35 @@
-"""Regression tests for the clean-room native Vedic calculator."""
+"""Regression tests for the upgraded native Vedic calculator suite."""
 
 from __future__ import annotations
 
+import json
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
+SCRIPTS = ROOT / "scripts"
+sys.path.insert(0, str(SCRIPTS))
 
+from dasha_query import query_dasha_tree
+from location_resolver import infer_timezone_from_coords, resolve_location, validate_fine_place_input
+from synastry_calc import compute_synastry
+from time_scan import scan_birth_window
 from vedic_native_calculator import (
     BAV_ROW_CONSTANTS,
     BirthInput,
     PLANET_ORDER,
     SIGNS,
+    calc_rule_sinkdowns,
     calculate_chart,
+    format_north_indian_svg,
     format_south_indian_svg,
 )
 
 
 class NativeCalculatorRegressionTests(unittest.TestCase):
-    # Reproducible birth input used for numerical SAV/BAV regression only.
-    # Interpretive claims are deliberately outside the scope of this test.
     BIRTH = BirthInput(
         year=2002,
         month=12,
@@ -45,7 +53,6 @@ class NativeCalculatorRegressionTests(unittest.TestCase):
 
     def test_ashtakavarga_is_available_and_conserves_337_points(self) -> None:
         self.assertTrue(self.chart["ashtakavarga_status"]["ok"])
-        self.assertEqual(self.chart["ashtakavarga_status"]["source"], "PyJHora")
         self.assertEqual(sum(self.chart["sav"].values()), 337)
         self.assertTrue(self.chart["validation"]["sav_total"]["ok"])
 
@@ -59,15 +66,58 @@ class NativeCalculatorRegressionTests(unittest.TestCase):
             self.assertEqual(total, self.chart["sav"][sign])
             self.assertTrue(self.chart["validation"]["bav_to_sav_columns"][sign]["ok"])
 
-    def test_nakshatra_fields_are_consumable_by_the_shared_validator(self) -> None:
+    def test_nakshatra_and_divisional_fields_present(self) -> None:
         for planet in PLANET_ORDER:
             row = self.chart["planets"][planet]
             self.assertIsInstance(row["nakshatra"], str)
             self.assertIn(row["pada"], {1, 2, 3, 4})
             self.assertIsInstance(row["nakshatra_lord"], str)
+            self.assertIn(row["d9_sign"], SIGNS)
+            self.assertIn(row["d10_sign"], SIGNS)
+        self.assertIn("D9", self.chart["divisional_charts"])
+        self.assertIn("D10", self.chart["divisional_charts"])
+        self.assertIn("Sun", self.chart["shadbala"])
 
-    def test_south_indian_svg_contains_twelve_signs_and_all_grahas(self) -> None:
-        # 使用最小结构化样本，单独验证图形模板，不重复执行天文计算。
+    def test_dasha_tree_and_on_demand_query(self) -> None:
+        tree = self.chart["dasha"]["dasha_tree"]
+        self.assertGreaterEqual(len(tree), 9)
+        # Full second Mahadasha must contain 9 ADs and 9 PDs per AD
+        self.assertEqual(len(tree[1]["antardasha"]), 9)
+        self.assertEqual(len(tree[1]["antardasha"][0]["pratyantardasha"]), 9)
+        sliced = query_dasha_tree(tree, year=2026, level="pd")
+        self.assertTrue(len(sliced) >= 1)
+        self.assertTrue(len(sliced[0]["antardasha"]) >= 1)
+
+    def test_rule_sinkdowns_mercury_lunar_phase_and_contrast(self) -> None:
+        # Construct deterministic chart: Mercury conjunct Sun in Aries -> malefic; waxing Moon in Leo
+        lagna = {"sign": "Aries", "sign_idx": 0}
+        planets = {
+            "Sun": {"sign": "Aries", "sign_idx": 0, "longitude": 10.0, "house": 1, "dignity": "exalted", "d9_sign": "Cancer"},
+            "Moon": {"sign": "Leo", "sign_idx": 4, "longitude": 130.0, "house": 5, "dignity": "friend", "d9_sign": "Leo"},
+            "Mars": {"sign": "Capricorn", "sign_idx": 9, "longitude": 280.0, "house": 10, "dignity": "exalted", "d9_sign": "Cancer"},
+            "Mercury": {"sign": "Aries", "sign_idx": 0, "longitude": 15.0, "house": 1, "dignity": "neutral", "d9_sign": "Leo"},
+            "Jupiter": {"sign": "Sagittarius", "sign_idx": 8, "longitude": 250.0, "house": 9, "dignity": "own", "d9_sign": "Sagittarius"},
+            "Venus": {"sign": "Pisces", "sign_idx": 11, "longitude": 340.0, "house": 12, "dignity": "exalted", "d9_sign": "Pisces"},
+            "Saturn": {"sign": "Libra", "sign_idx": 6, "longitude": 190.0, "house": 7, "dignity": "exalted", "d9_sign": "Libra"},
+            "Rahu": {"sign": "Gemini", "sign_idx": 2, "longitude": 70.0, "house": 3, "dignity": "neutral", "d9_sign": "Aquarius"},
+            "Ketu": {"sign": "Sagittarius", "sign_idx": 8, "longitude": 250.0, "house": 9, "dignity": "neutral", "d9_sign": "Leo"},
+        }
+        res = calc_rule_sinkdowns(lagna, planets, {"AL": {"sign": "Scorpio", "house": 8}})
+        self.assertTrue(res["lunar_phase"]["is_waxing_benefic"])
+        self.assertFalse(res["mercury_nature"]["is_benefic"])
+        self.assertIn("Sun", res["mercury_nature"]["conjunct_malefics"])
+        self.assertTrue(res["lagna_contrast"]["checked_4_rules"]["al_in_6_8_12"])
+        self.assertTrue(res["lagna_contrast"]["checked_4_rules"]["lagna_lord_strong_d1_weak_d9"])
+
+    def test_location_validator_prov_county_town(self) -> None:
+        for valid in ("北京市海淀区中关村街道", "广东省深圳市南山区粤海街道", "云南省大理市喜洲镇", "四川省平武县南坝镇"):
+            validate_fine_place_input(valid)
+        for bad in ("四川省", "北京市海淀区", "海淀区中关村街道", "广东省深圳市粤海街道", "中关村街道"):
+            with self.assertRaises(ValueError):
+                resolve_location(place=bad, offline=False)
+        self.assertIsNone(infer_timezone_from_coords(28.6139, 77.2090))
+
+    def test_south_and_north_svg_rendering(self) -> None:
         chart = {
             "metadata": {
                 "birth_date": "2002-12-11", "birth_time": "20:47",
@@ -81,11 +131,41 @@ class NativeCalculatorRegressionTests(unittest.TestCase):
             },
         }
         svg = format_south_indian_svg(chart)
-        self.assertEqual(svg.count("<rect x=\""), 13)
+        self.assertEqual(svg.count('<rect x="'), 13)
         self.assertIn("南印度式 D1 星盘", svg)
         self.assertIn("白羊（1）", svg)
         for body in ("日", "月", "火", "水", "木", "金", "土", "罗喉", "计都"):
             self.assertIn(body, svg)
+
+        nsvg = format_north_indian_svg(self.chart, "D1")
+        self.assertIn("<polygon", nsvg)
+        self.assertIn("北印度式 D1 菱形盘", nsvg)
+
+    def test_time_scan_and_synastry_and_sanity_checker(self) -> None:
+        with self.assertRaises(ValueError):
+            scan_birth_window("1990-05-15", "14:30", 39.9, 116.4, "8")
+        scan = scan_birth_window("1990-05-15", "14:30", 39.9, 116.4, "Asia/Shanghai", window_minutes=2, step_minutes=1)
+        self.assertEqual(len(scan["samples"]), 5)
+
+        chart_b = calculate_chart(
+            BirthInput(year=1992, month=8, day=20, hour=9, minute=15, lat=31.2304, lon=121.4737, tz="Asia/Shanghai", place="Shanghai"),
+            require_ashtakavarga=True,
+        )
+        syn = compute_synastry(self.chart, chart_b)
+        self.assertIn("total_score", syn["ashtakoot"])
+        self.assertIn("a_in_b", syn["overlays"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            jpath = Path(tmp) / "chart.json"
+            jpath.write_text(json.dumps(self.chart, ensure_ascii=False), encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPTS / "chart_sanity_check.py"), str(jpath)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("fail=0", proc.stdout)
 
 
 if __name__ == "__main__":

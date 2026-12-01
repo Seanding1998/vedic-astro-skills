@@ -30,7 +30,12 @@ from dashaflow.constants import (
 )
 from dashaflow.dasha import SIDEREAL_YEAR_DAYS, _build_sub_periods
 
-from location_resolver import normalize_timezone_and_datetime, resolve_location
+from location_resolver import (
+    normalize_timezone_and_datetime,
+    resolve_birth_instant,
+    resolve_location,
+)
+from vedic_fixes import apply_fixes, dignity_in_sign
 
 SIGNS = [
     "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
@@ -133,28 +138,72 @@ def nakshatra_for(longitude: float) -> dict[str, Any]:
     return {"name": name, "pada": pada, "lord": lord}
 
 
-def _dignity_in_sign(planet: str, sign: str) -> str:
-    if planet in ("Rahu", "Ketu"):
-        return "ordinary"
-    if sign == EXALTATION[planet]:
-        return "exalted"
-    if sign == DEBILITATION[planet]:
-        return "debilitated"
-    if sign in OWN_SIGNS[planet]:
-        return "own"
-    lord = SIGN_LORDS[sign]
-    if lord in NATURAL_ENEMIES.get(planet, ()):
-        return "enemy"
-    return "ordinary"
+def _dignity_in_sign(planet: str, sign: str, degree_in_sign: float = 0.0,
+                     positions: dict[str, int] | None = None) -> str:
+    """统一尊贵枚举（v4）。
 
-
-def build_dasha_tree(moon_longitude: float, birth_dt: datetime.datetime) -> list[dict[str, Any]]:
-    """Build complete 9 MD -> 81 AD -> 729 PD Vimshottari tree.
-
-    For the birth balance Mahadasha (#1), reconstructs the virtual pre-birth start
-    so Antardasha and Pratyantardasha boundaries align with standard JHora/BPHS,
-    clipping elapsed sub-periods prior to ``birth_dt``.
+    与主盘 `planets[*]["dignity"]` 使用同一套 Panchadha-Maitri 枚举：
+    exalted / mooltrikona / own_sign / great_friend / friend / neutral /
+    enemy / great_enemy / debilitated。
+    旧实现返回 `ordinary` 且只认天然敌友，与主盘枚举不一致，已废弃。
     """
+    return dignity_in_sign(planet, sign, degree_in_sign, positions)
+
+
+def _sign_positions(planets: dict[str, dict[str, Any]], key: str = "sign_idx") -> dict[str, int]:
+    out: dict[str, int] = {}
+    for name, data in planets.items():
+        idx = data.get(key)
+        if isinstance(idx, int):
+            out[name] = idx
+    return out
+
+
+def resolve_ephe_path(explicit: str = "") -> tuple[str, str]:
+    """探测 Swiss Ephemeris ``.se1`` 目录；返回 ``(path, source)``。
+
+    顺序：命令行 → 环境变量 ``VEDIC_EPHE_PATH`` → 仓库内 ``scripts/ephe`` / ``ephe``
+    → ``%LOCALAPPDATA%\\vedic-ephe``（Windows）/ ``~/.local/share/vedic-ephe``
+    → pyswisseph 自带的 ``ephe`` 目录。
+    找不到任何 ``.se1`` 时返回 ``("", "moshier-fallback")``，由 dashaflow 回退到
+    Moshier reduced 星历（CI 环境即走这条路径）。
+    """
+    if explicit:
+        return str(explicit), "cli:--ephe-path"
+
+    here = Path(__file__).resolve().parent
+    candidates: list[tuple[str, str]] = []
+    env_path = os.environ.get("VEDIC_EPHE_PATH", "").strip()
+    if env_path:
+        candidates.append((env_path, "env:VEDIC_EPHE_PATH"))
+    candidates.append((str(here / "ephe"), "repo:scripts/ephe"))
+    candidates.append((str(here.parent / "ephe"), "repo:ephe"))
+    local_appdata = os.environ.get("LOCALAPPDATA", "").strip()
+    if local_appdata:
+        candidates.append((str(Path(local_appdata) / "vedic-ephe"), "localappdata:vedic-ephe"))
+    candidates.append((str(Path.home() / ".local" / "share" / "vedic-ephe"), "home:vedic-ephe"))
+    try:  # pyswisseph 包内自带的 ephe 目录
+        import swisseph  # type: ignore
+
+        pkg_dir = Path(getattr(swisseph, "__file__", "")).resolve().parent
+        candidates.append((str(pkg_dir / "ephe"), "pyswisseph:ephe"))
+    except Exception:  # noqa: BLE001
+        pass
+
+    for path_str, source in candidates:
+        path = Path(path_str)
+        try:
+            if path.is_dir() and any(path.glob("*.se1")):
+                return str(path), source
+        except OSError:
+            continue
+    return "", "moshier-fallback"
+
+
+def _dasha_period_plan(
+    moon_longitude: float, birth_dt: datetime.datetime
+) -> list[tuple[str, datetime.datetime, datetime.datetime, datetime.datetime]]:
+    """Vimshottari 主运计划：``[(lord, clip_start, end, full_start)]``（与 birth_dt 同帧）。"""
     nak_size = 360.0 / 27.0
     lon_mod = moon_longitude % 360.0
     nak_idx = int(lon_mod / nak_size)
@@ -181,9 +230,44 @@ def build_dasha_tree(moon_longitude: float, birth_dt: datetime.datetime) -> list
         md_specs.append((lord, cursor, end, cursor))
         cursor = end
         idx += 1
+    return md_specs
 
+
+def _display_date(dt: datetime.datetime, display_tz: Any = None) -> str:
+    if display_tz is not None:
+        try:
+            dt = dt.astimezone(display_tz)
+        except (ValueError, OverflowError):
+            pass
+    return dt.strftime("%Y-%m-%d")
+
+
+def _utc_stamp(dt: datetime.datetime) -> str | None:
+    """绝对时刻标签（帧不变量）。naive 锚点无绝对含义，返回 None。"""
+    if dt.tzinfo is None:
+        return None
+    return dt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def build_dasha_tree(
+    moon_longitude: float,
+    birth_dt: datetime.datetime,
+    display_tz: Any = None,
+) -> list[dict[str, Any]]:
+    """Build complete 9 MD -> 81 AD -> 729 PD Vimshottari tree.
+
+    ``birth_dt`` 是锚点（v4 契约：**出生物理时刻**）。
+
+    - 传入 aware datetime（UTC）时：所有边界按绝对时刻计算，输出日期统一转换到
+      ``display_tz``（出生地时区/偏移）后取日期，因此 IANA 与等效固定偏移给同一棵树。
+    - 传入 naive datetime 时：退化为按该 naive 帧计算并按该帧输出（向后兼容）。
+
+    For the birth balance Mahadasha (#1), reconstructs the virtual pre-birth start
+    so Antardasha and Pratyantardasha boundaries align with standard JHora/BPHS,
+    clipping elapsed sub-periods prior to ``birth_dt``.
+    """
     tree: list[dict[str, Any]] = []
-    for md_lord, md_clip_start, md_end, md_full_start in md_specs:
+    for md_lord, md_clip_start, md_end, md_full_start in _dasha_period_plan(moon_longitude, birth_dt):
         md_full_days = (md_end - md_full_start).total_seconds() / 86400.0
         raw_ads = _build_sub_periods(md_full_start, md_full_days, md_lord)
         antars: list[dict[str, Any]] = []
@@ -203,24 +287,82 @@ def build_dasha_tree(moon_longitude: float, birth_dt: datetime.datetime) -> list
                 eff_pd_start = max(pd_start_dt, birth_dt)
                 pds.append({
                     "lord": pd["planet"],
-                    "start": eff_pd_start.strftime("%Y-%m-%d"),
-                    "end": pd_end_dt.strftime("%Y-%m-%d"),
+                    "start": _display_date(eff_pd_start, display_tz),
+                    "end": _display_date(pd_end_dt, display_tz),
                 })
             eff_ad_start = max(ad_start_dt, birth_dt)
             antars.append({
                 "lord": ad["planet"],
-                "start": eff_ad_start.strftime("%Y-%m-%d"),
-                "end": ad_end_dt.strftime("%Y-%m-%d"),
+                "start": _display_date(eff_ad_start, display_tz),
+                "end": _display_date(ad_end_dt, display_tz),
                 "pratyantardasha": pds,
             })
         tree.append({
             "lord": md_lord,
-            "start": md_clip_start.strftime("%Y-%m-%d"),
-            "full_start": md_full_start.strftime("%Y-%m-%d"),
-            "end": md_end.strftime("%Y-%m-%d"),
+            "start": _display_date(md_clip_start, display_tz),
+            "full_start": _display_date(md_full_start, display_tz),
+            "end": _display_date(md_end, display_tz),
+            "start_utc": _utc_stamp(md_clip_start),
+            "full_start_utc": _utc_stamp(md_full_start),
+            "end_utc": _utc_stamp(md_end),
             "antardasha": antars,
         })
     return tree
+
+
+def current_dasha_chain(
+    moon_longitude: float,
+    birth_dt: datetime.datetime,
+    at_dt: datetime.datetime,
+    display_tz: Any = None,
+) -> dict[str, dict[str, Any]]:
+    """在 ``at_dt`` 时刻的五级 Vimshottari 链，与 ``build_dasha_tree`` 同一参考帧。
+
+    v4 起 `dasha.current` 由本函数给出，不再采用 dashaflow 内部值：
+    引擎按传入的**墙钟**起算，固定偏移盘会把 UTC 换算后的墙钟当成出生时刻，
+    与按物理时刻计算的大运树相差整个偏移量（夏令时盘 1 小时）。
+    """
+    plan = _dasha_period_plan(moon_longitude, birth_dt)
+    target = at_dt
+    picked_period = None
+    for lord, clip_start, end, full_start in plan:
+        if clip_start <= target < end:
+            picked_period = (lord, full_start, end)
+            break
+    if picked_period is None:
+        # 目标早于出生（查询日=出生当地日且墙钟早于出生时刻）→ 取首段；
+        # 目标晚于 120 年窗口 → 取末段。
+        if target < plan[0][1]:
+            lord, clip_start, end, full_start = plan[0]
+        else:
+            lord, clip_start, end, full_start = plan[-1]
+        picked_period = (lord, full_start, end)
+
+    levels = ["maha", "antar", "pratyantar", "sukshma", "prana"]
+    chain: dict[str, dict[str, Any]] = {}
+    lord, start, end = picked_period
+    for level in levels:
+        if level != "maha":
+            total_days = (end - start).total_seconds() / 86400.0
+            subs = _build_sub_periods(start, total_days, lord)
+            chosen = None
+            for sub in subs:
+                if sub["_start_dt"] <= target < sub["_end_dt"]:
+                    chosen = (sub["planet"], sub["_start_dt"], sub["_end_dt"])
+                    break
+            if chosen is None:
+                last = subs[-1]
+                chosen = (last["planet"], last["_start_dt"], last["_end_dt"])
+            lord, start, end = chosen
+        chain[level] = {
+            "planet": lord,
+            "start": _display_date(start, display_tz),
+            "end": _display_date(end, display_tz),
+            "start_utc": _utc_stamp(start),
+            "end_utc": _utc_stamp(end),
+            "days": round((end - start).total_seconds() / 86400.0, 2),
+        }
+    return chain
 
 
 def calc_rule_sinkdowns(
@@ -306,9 +448,21 @@ def calc_rule_sinkdowns(
 
     d1_dig = str(planets[lagna_lord].get("dignity", ""))
     d9_sign = str(planets[lagna_lord].get("d9_sign", ""))
-    d9_dig = _dignity_in_sign(lagna_lord, d9_sign) if d9_sign else "ordinary"
-    strong_d1 = d1_dig in {"exalted", "moolatrikona", "own", "own_sign", "friend", "great_friend"}
-    weak_d9 = d9_dig in {"debilitated", "enemy"}
+    d9_positions = {
+        name: SIGNS.index(data["d9_sign"])
+        for name, data in planets.items()
+        if data.get("d9_sign") in SIGNS
+    }
+    d9_dig = (
+        _dignity_in_sign(
+            lagna_lord, d9_sign,
+            float(planets[lagna_lord].get("degree", 0.0) or 0.0),
+            d9_positions,
+        )
+        if d9_sign else "neutral"
+    )
+    strong_d1 = d1_dig in {"exalted", "mooltrikona", "own", "own_sign", "friend", "great_friend"}
+    weak_d9 = d9_dig in {"debilitated", "enemy", "great_enemy"}
     r4 = strong_d1 and weak_d9
     if r4:
         signals.append(f"命主星{lagna_lord} D1偏强({d1_dig})而D9偏弱({d9_sign}·{d9_dig})")
@@ -494,7 +648,19 @@ def calculate_chart(birth: BirthInput, *, require_ashtakavarga: bool = False) ->
     time_str = f"{birth.hour:02d}:{birth.minute:02d}:{birth.second:02d}"
     calc_dob, calc_time, calc_tz, tz_label = normalize_timezone_and_datetime(dob_str, time_str, birth.tz)
 
+    # v4 Dasha 参考帧：以「出生物理时刻」为准。IANA 与等效固定偏移必须给同一棵树。
+    instant = resolve_birth_instant(dob_str, time_str, birth.tz)
+    birth_utc = instant["utc"]
+    birth_tz = instant["local"].tzinfo
+    offset_seconds = int(instant["offset_seconds"])
+
+    ephe_path, ephe_source = resolve_ephe_path(birth.ephe_path)
+
     calc_errors: list[str] = []
+    if instant["ambiguous"] or instant["nonexistent"]:
+        calc_errors.append(
+            "birth_time_dst: 墙钟落在夏令时重叠/缺口区间，已按先发生/夏令时侧解释"
+        )
     raw = dashaflow.cast_chart(
         dob=calc_dob,
         time=calc_time,
@@ -502,7 +668,7 @@ def calculate_chart(birth: BirthInput, *, require_ashtakavarga: bool = False) ->
         lon=birth.lon,
         timezone=calc_tz,
         query_date=birth.query_date,
-        ephe_path=birth.ephe_path,
+        ephe_path=ephe_path,
         ayanamsha=birth.ayanamsha,
     )
 
@@ -515,7 +681,7 @@ def calculate_chart(birth: BirthInput, *, require_ashtakavarga: bool = False) ->
             timezone=calc_tz,
             window_minutes=4,
             query_date=birth.query_date,
-            ephe_path=birth.ephe_path,
+            ephe_path=ephe_path,
             ayanamsha=birth.ayanamsha,
         )
     except Exception as exc:
@@ -559,7 +725,7 @@ def calculate_chart(birth: BirthInput, *, require_ashtakavarga: bool = False) ->
             "longitude": lon,
             "house": int(rp["house"]),
             "retrograde": retro,
-            "dignity": rp.get("dignity", "ordinary"),
+            "dignity": rp.get("dignity", "neutral"),
             "is_combust": bool(rp.get("is_combust", False)),
             "has_digbala": bool(rp.get("has_digbala", False)),
             "is_vargottama": bool(rp.get("is_vargottama", False)),
@@ -652,9 +818,26 @@ def calculate_chart(birth: BirthInput, *, require_ashtakavarga: bool = False) ->
     special_points.update(calc_sphutas(planets))
 
     # Dasha (chart_sanity_check R9 compatible + full 729 PD tree)
-    local_naive = datetime.datetime(birth.year, birth.month, birth.day, birth.hour, birth.minute, birth.second)
-    dasha_tree = build_dasha_tree(planets["Moon"]["longitude"], local_naive)
+    # v4：锚点 = 出生物理时刻（UTC aware），输出日期统一转换到出生地时区/偏移。
+    dasha_tree = build_dasha_tree(planets["Moon"]["longitude"], birth_utc, display_tz=birth_tz)
     raw_dashas = raw.get("dashas") or {}
+
+    if birth.query_date:
+        try:
+            query_day = datetime.date.fromisoformat(str(birth.query_date))
+        except ValueError:
+            query_day = birth_utc.astimezone(birth_tz).date()
+    else:
+        # 未指定查询日 → 取「出生地时区的今天」（与 dashaflow 的默认口径一致）
+        query_day = datetime.datetime.now(datetime.timezone.utc).astimezone(birth_tz).date()
+    # 查询时刻取当地 12:00（避免边界日整天归错），用已解析的偏移量换算回 UTC。
+    query_utc = datetime.datetime.combine(
+        query_day, datetime.time(12, 0), tzinfo=datetime.timezone.utc
+    ) - datetime.timedelta(seconds=offset_seconds)
+    current_chain = current_dasha_chain(
+        planets["Moon"]["longitude"], birth_utc, query_utc, display_tz=birth_tz
+    )
+
     mahadasha_list = [
         {
             "lord": item["lord"],
@@ -665,13 +848,29 @@ def calculate_chart(birth: BirthInput, *, require_ashtakavarga: bool = False) ->
         for item in dasha_tree
     ]
     dasha_payload = {
-        "current": {
+        "frame": {
+            "epoch": "physical_utc",
+            "birth_utc": instant["utc_iso"],
+            "birth_local": instant["local_iso"],
+            "display_tz": str(birth.tz),
+            "utc_offset_at_birth": instant["offset_label"],
+            "dst_active": instant["dst_active"],
+            "tz_kind": instant["tz_kind"],
+            "query_at_local": f"{query_day.isoformat()} 12:00",
+            "source": "vedic_native_calculator.build_dasha_tree/current_dasha_chain",
+        },
+        "current": current_chain,
+        "engine_current": {
             "maha": raw_dashas.get("maha"),
             "antar": raw_dashas.get("antar"),
             "pratyantar": raw_dashas.get("pratyantar"),
             "sukshma": raw_dashas.get("sukshma"),
             "prana": raw_dashas.get("prana"),
         },
+        "engine_current_note": (
+            "dashaflow 内部按传入墙钟起算；固定偏移盘会被换算成 UTC 墙钟，"
+            "与物理时刻帧相差整个偏移量。仅作对照，正文一律用 current。"
+        ),
         "mahadasha": mahadasha_list,
         "dasha_tree": dasha_tree,
         "yogini_dasha": raw.get("yogini_dasha"),
@@ -712,8 +911,15 @@ def calculate_chart(birth: BirthInput, *, require_ashtakavarga: bool = False) ->
             "ayanamsha_key": ayan_key,
             "node_mode": "Mean Node",
             "ephemeris_accuracy": meta_raw.get("ephemeris_accuracy"),
+            "ephemeris_path": ephe_path,
+            "ephemeris_source": ephe_source,
             "query_date": meta_raw.get("query_date"),
             "calc_errors": calc_errors,
+            "dasha_frame": "physical_utc",
+            "birth_utc": instant["utc_iso"],
+            "birth_local": instant["local_iso"],
+            "timezone_offset": instant["offset_label"],
+            "dst_active": instant["dst_active"],
         },
         "ayanamsa": float(meta_raw.get("ayanamsha_degrees", 0.0)),
         "panchang": raw.get("panchang"),
@@ -741,6 +947,8 @@ def calculate_chart(birth: BirthInput, *, require_ashtakavarga: bool = False) ->
         "gandanta": raw.get("gandanta"),
         **sinkdowns,
     }
+    # v4 封装层兜底（1L Raja Yoga / Parivartana 分类 / Pushkara / sb_strict / D9 复合尊贵）
+    apply_fixes(payload)
     payload["validation"] = validate_payload(payload)
     return payload
 
@@ -1085,7 +1293,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--place", help="省+县(区/县级市)+乡(镇/街道) or coordinates when --lat/--lon omitted")
     parser.add_argument("--ayanamsha", default="true_citra", help="Ayanamsha variant (default: true_citra; or lahiri/raman/krishnamurti)")
     parser.add_argument("--query-date", default=None, help="Target date YYYY-MM-DD for current Dasha")
-    parser.add_argument("--ephe-path", default="", help="Optional directory containing Swiss Ephemeris .se1 files")
+    parser.add_argument("--ephe-path", default="",
+                        help="Swiss Ephemeris .se1 目录；留空则按 VEDIC_EPHE_PATH 与默认候选路径探测，"
+                             "全部缺失时回退 Moshier reduced")
     parser.add_argument("--gender", default="")
     parser.add_argument("--relationship", default="")
     parser.add_argument("--time-precision", default="exact_to_minute")
@@ -1093,7 +1303,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--offline", action="store_true", help="Disable online geocoding")
     parser.add_argument("--output", default="structured_data_native.md", help="Markdown output path")
     parser.add_argument("--json-output", default="structured_data_native.json", help="JSON output path")
-    parser.add_argument("--chart-svg-output", default="vedic_chart_d1.svg", help="South Indian D1 SVG output path")
+    parser.add_argument("--chart-svg-output", default=None, help="South Indian D1 SVG output path (不指定则不写盘)")
     parser.add_argument("--north-svg-output", default=None, help="Optional North Indian D1 SVG output path")
     parser.add_argument("--d9-svg-output", default=None, help="Optional South Indian D9 SVG output path")
     parser.add_argument("--require-ashtakavarga", action="store_true", help="Fail if SAV/BAV cannot be calculated")
@@ -1121,13 +1331,14 @@ def main(argv: list[str] | None = None) -> int:
     markdown_path = Path(args.output)
     markdown_path.parent.mkdir(parents=True, exist_ok=True)
 
-    svg_path = Path(args.chart_svg_output)
-    svg_path.parent.mkdir(parents=True, exist_ok=True)
-    chart["graphic_chart"] = {
-        "style": "South Indian", "format": "SVG", "output": args.chart_svg_output,
-        "markdown_link": os.path.relpath(svg_path.resolve(), markdown_path.resolve().parent).replace("\\", "/"),
-    }
-    svg_path.write_text(format_south_indian_svg(chart, "D1"), encoding="utf-8")
+    svg_path = Path(args.chart_svg_output) if args.chart_svg_output else None
+    if svg_path is not None:
+        svg_path.parent.mkdir(parents=True, exist_ok=True)
+        chart["graphic_chart"] = {
+            "style": "South Indian", "format": "SVG", "output": args.chart_svg_output,
+            "markdown_link": os.path.relpath(svg_path.resolve(), markdown_path.resolve().parent).replace("\\", "/"),
+        }
+        svg_path.write_text(format_south_indian_svg(chart, "D1"), encoding="utf-8")
 
     if args.north_svg_output:
         nsvg_path = Path(args.north_svg_output)
@@ -1154,7 +1365,10 @@ def main(argv: list[str] | None = None) -> int:
         jpath.write_text(json.dumps(chart, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
 
     print(f"Wrote {args.output}")
-    print(f"Wrote {args.chart_svg_output}")
+    if svg_path is not None:
+        print(f"Wrote {args.chart_svg_output}")
+    else:
+        print("SVG 未写出（未指定 --chart-svg-output；v4 起不再默认写 CWD）")
     if args.json_output:
         print(f"Wrote {args.json_output}")
     sav_check = chart["validation"].get("sav_total")

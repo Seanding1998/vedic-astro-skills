@@ -289,6 +289,71 @@ def normalize_timezone_and_datetime(
     return utc_dt.strftime("%Y-%m-%d"), utc_dt.strftime("%H:%M:%S"), "UTC", label
 
 
+def resolve_tzinfo(tz_input: str):
+    """把 IANA 时区名或固定偏移解析成 tzinfo。
+
+    Returns ``(tzinfo, kind)``，``kind`` ∈ ``{"iana", "offset"}``。
+    """
+    tz_clean = (tz_input or "").strip()
+    if not tz_clean:
+        raise ValueError("时区不能为空：请提供 IANA 时区名（如 Asia/Shanghai）或固定偏移（如 +08:00）。")
+    m = _OFFSET_RE.match(tz_clean)
+    if m:
+        sign = 1 if m.group(1) == "+" else -1
+        hours = int(m.group(2))
+        minutes = int(m.group(3) or 0)
+        return dt_timezone(timedelta(minutes=sign * (hours * 60 + minutes))), "offset"
+    import pytz
+
+    return pytz.timezone(tz_clean), "iana"
+
+
+def resolve_birth_instant(dob: str, time_hms: str, tz_input: str) -> dict:
+    """把「记录墙钟 + 时区」解析成**绝对时刻**（v4 Dasha 参考帧）。
+
+    IANA 时区与等效固定偏移必须给出同一个 ``utc`` 时刻；
+    夏令时重叠（重复的钟点）取先发生的一次，缺口（不存在的钟点）按夏令时侧解释，
+    两种异常都通过 ``ambiguous`` / ``nonexistent`` 显式上报。
+    """
+    tz, kind = resolve_tzinfo(tz_input)
+    hms = time_hms if len(time_hms) == 8 else f"{time_hms}:00"
+    naive = datetime.strptime(f"{dob} {hms}", "%Y-%m-%d %H:%M:%S")
+    ambiguous = False
+    nonexistent = False
+    if kind == "iana":
+        import pytz
+
+        try:
+            local = tz.localize(naive, is_dst=None)
+        except pytz.AmbiguousTimeError:
+            ambiguous = True
+            local = tz.localize(naive, is_dst=True)
+        except pytz.NonExistentTimeError:
+            nonexistent = True
+            local = tz.localize(naive, is_dst=True)
+    else:
+        local = naive.replace(tzinfo=tz)
+
+    utc = local.astimezone(dt_timezone.utc)
+    offset = local.utcoffset() or timedelta(0)
+    total_min = int(offset.total_seconds() // 60)
+    sign = "+" if total_min >= 0 else "-"
+    total_min = abs(total_min)
+    dst = local.dst() or timedelta(0)
+    return {
+        "utc": utc,
+        "local": local,
+        "tz_kind": kind,
+        "offset_label": f"{sign}{total_min // 60:02d}:{total_min % 60:02d}",
+        "utc_iso": utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "local_iso": local.strftime("%Y-%m-%dT%H:%M:%S"),
+        "offset_seconds": int(offset.total_seconds()),
+        "dst_active": bool(dst and dst.total_seconds()),
+        "ambiguous": ambiguous,
+        "nonexistent": nonexistent,
+    }
+
+
 def resolve_location(
     place: str | None = None,
     lat: float | None = None,

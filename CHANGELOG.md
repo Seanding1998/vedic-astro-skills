@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.5.1 — 经典技法校准与参考文档体系完善 (2026-12-01)
+
+### 变更
+
+- **修正 Jaimini Atmakaraka（AK）判定规则**：将 `references/总盘.md` 中误用的“0°–360° 绝对经度比较”修正为标准 Jaimini“星座内度数（0°–30°）比较”，补充 7 曜/8 曜口径、`Karakamsha` 与 `Ishta Devata` 联读，并对齐行星拆盘 A/B/C 分级覆盖与 `SKILL.md` 一致。
+- **补全经典判定分层与阻碍宫公式**：在 `references/术语框架.md` 区分逆行行星的 Chesta Bala 动量与尊贵度流派差异，明确 `Neecha Bhanga`（落陷缓解）与 `Neecha Bhanga Raja Yoga`（落陷反贵格）的三层门槛，新增基于 Lagna 星座四正三方属性的 `Badhaka Sthana`（变动 11 / 固定 9 / 双体 7）速查表。
+- **引入 K.N. Rao 木土双过运（Double Transit）与 Chara Dasha 交叉印证**：升级 `references/术语框架.md`、`references/事业.md` 与 `references/婚姻.md` 的定时流程，强制优先读取 `structured_data_native.json` 并调用 `scripts/dasha_query.py`。
+- **完善合盘化解、时间校准与迁移盘钩子**：在 `references/合盘.md` 补充 Ashtakoota `Bhakoot / Nadi / Gana` 经典豁免复核（Parihara）与出生时间不稳降级条款；在 `references/出生时间校准.md` 补充 `< 5` 件事件的欠定降级纪律；在 `references/窗口与场域.md` 接入 `scripts/vedic_native_calculator.py` 迁移盘重排命令钩子。
+
 ## v1.5.0 — 一键全盘计算、规则下沉、时间校准与双人合盘 (2026-12-01)
 
 ### 新增与升级

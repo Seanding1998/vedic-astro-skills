@@ -12,11 +12,11 @@ run_pipeline.py — 单一管线总入口
 中间那步「写 13 份正文」由 agent 按 templates/writer_contract.md 完成，脚本不做。
 
 示例：
-  py run_pipeline.py prepare --birth "1998-01-29 12:07" --lat 29.8987346 ^
-      --lon 116.5438389 --tz Asia/Shanghai --place "江西省九江市彭泽县龙城镇" ^
-      --gender 男 --out-dir work\\19980129 --v4-json path\\to\\v4_chart.json
-  py run_pipeline.py check --dir work\\19980129
-  py run_pipeline.py build --dir work\\19980129 --name "盘主" --lagna "白羊座"
+  py run_pipeline.py prepare --birth "YYYY-MM-DD HH:MM" --lat [LAT] ^
+      --lon [LON] --tz [TZ] --place "[出生地]" ^
+      --gender [性别] --out-dir work\\[CASE] --v4-json path\\to\\v4_chart.json
+  py run_pipeline.py check --dir work\\[CASE]
+  py run_pipeline.py build --dir work\\[CASE] --name "[盘主]" --lagna "[上升]"
 """
 from __future__ import annotations
 

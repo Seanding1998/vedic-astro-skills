@@ -8,7 +8,7 @@ reconcile.py — structured_data.md 对账器（P2 硬门禁）
 
 用法：
   python reconcile.py --ours work\\...\\structured_data.md `
-                      --golden tests\\golden\\1998-01-29\\structured_data.md
+                      --golden tests\\golden\\[CASE]\\structured_data.md
 
 退出码：0 = 一致；1 = 有差异（打印差异明细）。
 """

@@ -8,9 +8,9 @@ run_structured_data.py — 单一管线的第一步：出生信息 → structure
 
 用法：
   python run_structured_data.py ^
-    --birth "1998-01-29 12:07" --lat 29.8987346 --lon 116.5438389 ^
-    --tz Asia/Shanghai --place "江西省九江市彭泽县龙城镇" --gender 男 ^
-    --out-dir work\\19980129
+    --birth "YYYY-MM-DD HH:MM" --lat [LAT] --lon [LON] ^
+    --tz [TZ] --place "[出生地]" --gender [性别] ^
+    --out-dir work\\[CASE]
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(
         description="出生信息 → structured_data.md（上游 PyJHora 引擎薄封装）"
     )
-    ap.add_argument("--birth", required=True, help='例 "1998-01-29 12:07"')
+    ap.add_argument("--birth", required=True, help='例 "YYYY-MM-DD HH:MM"')
     ap.add_argument("--lat", type=float, required=True)
     ap.add_argument("--lon", type=float, required=True)
     ap.add_argument("--tz", default="Asia/Shanghai")

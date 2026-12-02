@@ -52,9 +52,9 @@ python scripts\engine_v8\setup_env.py
 
 # 2) 出契约
 scripts\venv\Scripts\python.exe scripts\engine_v8\run_structured_data.py `
-  --birth "1998-01-29 12:07" --lat 29.8987346 --lon 116.5438389 `
-  --tz Asia/Shanghai --place "江西省九江市彭泽县龙城镇" --gender 男 `
-  --out-dir work\19980129
+  --birth "YYYY-MM-DD HH:MM" --lat [LAT] --lon [LON] `
+  --tz [TZ] --place "[出生地]" --gender [性别] `
+  --out-dir work\[CASE]
 ```
 
 ## 升级方式

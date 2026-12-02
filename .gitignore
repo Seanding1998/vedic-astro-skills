@@ -14,3 +14,21 @@ time_scan_*.json
 time_scan_*.md
 synastry_data.*
 vedic_chart_*.svg
+
+# ---- engine_v8（上游 PyJHora 引擎）----
+scripts/venv/
+scripts/engine_v8/__pycache__/
+engine_v8/work/
+
+# ---- 报告管线工作区产物（契约由 engine_v8 产出，正文由 writer 写）----
+structured_data.md
+p1_overview.md
+p2[abcd]_planets.md
+p3[abc]_*.md
+p4[ab]_houses.md
+p5[ab]_life.md
+appendix.md
+report.html
+
+# 金标准快照必须入库（上面的通配会误伤，这里显式放行）
+!tests/golden/**

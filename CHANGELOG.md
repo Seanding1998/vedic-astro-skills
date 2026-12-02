@@ -1,5 +1,63 @@
 # Changelog
 
+## v5.0.0 — 引擎换血：dashaflow → PyJHora、单一管线与契约门禁 (2026-12-02)
+
+### 一句话
+
+把力量层（Shadbala / SAV / BAV / 分盘）从 dashaflow 的简化实现换成上游 PyJHora 完整实现，
+并把整条报告生产链收敛到唯一一个接缝 `structured_data.md` 上——引擎可换、渲染器可换，中间契约不动。
+
+### 为什么换
+
+同一张盘（1998-01-29 12:07 江西彭泽）两套实现给出**相反**的力量名次：
+
+| 行星 | dashaflow（旧） | PyJHora（新） |
+|---|---|---|
+| 太阳 | 1.0915 · 第 1 | 151.8% · 第 1 |
+| 火星 | 0.9687 · 第 2 | 130.2% · 第 3 |
+| 金星 | 0.7810 · 第 3 | 104.9% · 第 6 |
+| 月亮 | 0.6890 · 第 4 | 137.2% · 第 2 |
+| 土星 | 0.6559 · 第 5 | **96.0% · 第 7（唯一弱档）** |
+| 木星 | 0.6130 · 第 6 | 123.4% · 第 4 |
+| 水星 | **0.3786 · 第 7（垫底）** | 114.6% · 第 5 |
+
+SAV 十二宫中有 5 宫各差 1 分。旧口径下「水星垫底却扛着灵魂议题」这类结论在新口径下不成立。
+c3fad35 原本写明 `Keep Shadbala sourced from JHora`；v4.0.0 改为 dashaflow 并自述「只标注简化口径」，
+但未降低其权重，仍用于下硬结论——本版纠正这一点。
+
+### 新增
+
+- **`scripts/engine_v8/`** —— vendor 上游 `skills/vedic-calculator/scripts/`（commit `8315552`）：
+  12 个计算模块 + 内嵌星历 `ephe/*.se1` + `PROVENANCE.md` + 上游 AGPL-3.0 原文。**逻辑零改动。**
+- **`scripts/report_v8/`** —— vendor 上游 `skills/vedic-core/`（`report_builder.py` + 9 份 resources）。
+- **`run_structured_data.py`** —— 出生信息 → `structured_data.md` 契约的薄封装（不含占星逻辑）。
+- **`build_ext.py`** —— 生成 `structured_data_ext.md`（上游没有的增量：Vimshopaka / Pushkara /
+  出生时间敏感度 / Arudha 全集 / 10 张扩展分盘），输出前强制 D1 交叉校验（v4 与 PyJHora 黄经 ≤0.02°）。
+- **`reconcile.py`** —— 契约对账器（P2 硬门禁）：放行已知易变行（生成日期戳），其余逐行比对。
+- **`check_writers.py`** —— 13 份正文四道机检：字数下限 / 禁用措辞 / 未翻译代号 / **数字溯源**。
+- **`run_pipeline.py`** —— `prepare` / `precheck` / `check` / `build` 四段单入口。
+- **`templates/writer_contract.md`** —— 13 份正文写作契约（字数下限、结构骨架、共同铁律）。
+- **`tests/golden/1998-01-29/`** —— 金标准快照（70,438 B / 1,368 行）。
+
+### 双闸门
+
+- **`precheck`** —— 验前事必须作答才进正文；事件型题目占比 <60% 判题面不合格；答案非「准/不准/部分准」判无效。
+- **`build`** —— 验前事 + 正文机检双通过才允许打包；`--force` 才可绕过。
+
+### 验证
+
+- **契约对账**：`reconcile.py` → 差异 0（唯一差异为生成日期戳）
+- **盲对比**（两个互不知情的干净上下文子代理）：D1 / Nakshatra / Shadbala / SAV / BAV /
+  Vimsottari（AD 162 token、PD 1464 token 序列全等）/ 分盘 / 21 条格局 —— 逐值一致
+- **自家端到端**：59,219 汉字、13 部分、机检 0 问题 0 提示、`report.html` 自包含零外链
+- 机检自身修正了三类误判：数值四舍五入（96% vs 96.0%）、日期戳漂移、章节编号被当成数据
+
+### 保留
+
+- `jhora_markdown_bridge.py` 原样保留，作为「兜底生产者」——它只要产出同一份契约，下游无需改动。
+- `precompute_and_render.py` / `build_report_html.py` 保留，退出主路径（其 `render_report()` 仅 9 节，
+  无任何一节承载客户正文，是此前出不来成品报告的结构性原因）。
+
 ## v4.0.0 — 通用化管线、引擎兜底与单轮逻辑审查 (2026-12-01)
 
 ### 一句话
